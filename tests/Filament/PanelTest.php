@@ -120,7 +120,7 @@ it('lista clientes e oferece cobrança por linha', function () {
 
 it('reprocessa webhook com falha pelo painel', function () {
     $c = customer();
-    $ch = charge($c, 'pay_080225913252');
+    $ch = charge($c, 'pay_0_w0emlmj8nyln97');
     $call = WebhookCall::create([
         'driver' => 'asaas', 'event_id' => 'evt_1', 'event_type' => 'PAYMENT_RECEIVED',
         'payload' => $this->fixture('webhook_payment_received'), 'status' => 'failed', 'error' => 'boom',

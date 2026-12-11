@@ -1,0 +1,60 @@
+{
+  "object": "payment",
+  "id": "pay_0_w0emlmj8nyln97",
+  "dateCreated": "2026-12-11",
+  "customer": "cus_000010345649",
+  "checkoutSession": null,
+  "paymentLink": null,
+  "value": 15,
+  "netValue": 14.01,
+  "originalValue": null,
+  "interestValue": null,
+  "description": "Teste",
+  "billingType": "PIX",
+  "pixTransaction": null,
+  "status": "REFUNDED",
+  "dueDate": "2026-12-14",
+  "originalDueDate": "2026-12-14",
+  "paymentDate": "2026-12-11",
+  "clientPaymentDate": "2026-12-11",
+  "installmentNumber": null,
+  "invoiceUrl": "https://sandbox.asaas.com/i/0_w0emlmj8nyln97",
+  "invoiceNumber": "24988852",
+  "externalReference": null,
+  "deleted": false,
+  "anticipated": false,
+  "anticipable": false,
+  "creditDate": "2026-12-11",
+  "estimatedCreditDate": "2026-12-11",
+  "transactionReceiptUrl": null,
+  "nossoNumero": null,
+  "bankSlipUrl": null,
+  "confirmedDate": "2026-12-11",
+  "refunds": [
+    {
+      "dateCreated": "2026-12-11 08:26:38",
+      "status": "DONE",
+      "value": 15,
+      "endToEndIdentifier": "00000000-0000-0000-0000-000000000002",
+      "description": null,
+      "effectiveDate": "2026-12-11 08:27:15",
+      "refundedSplits": null
+    }
+  ],
+  "discount": {
+    "value": 0,
+    "limitDate": null,
+    "dueDateLimitDays": 0,
+    "type": "FIXED"
+  },
+  "fine": {
+    "value": 0,
+    "type": "FIXED"
+  },
+  "interest": {
+    "value": 0,
+    "type": "PERCENTAGE"
+  },
+  "postalService": false,
+  "escrow": null
+}

@@ -1,1 +1,60 @@
-{"id":"evt_05b708f961d739ea7eba7e4db318f621&1","event":"PAYMENT_RECEIVED","dateCreated":"2026-12-12 10:00:00","payment":{"object":"payment","id":"pay_080225913252","customer":"cus_000005401844","value":150.00,"billingType":"PIX","status":"RECEIVED","dueDate":"2026-12-14"}}
+{
+  "id": "evt_d26e303b238e509335ac9ba210e51b0f&28567992",
+  "event": "PAYMENT_RECEIVED",
+  "dateCreated": "2026-12-11 08:18:03",
+  "account": {
+    "id": "00000000-0000-0000-0000-000000000000",
+    "ownerId": null
+  },
+  "payment": {
+    "object": "payment",
+    "id": "pay_0_w0emlmj8nyln97",
+    "dateCreated": "2026-12-11",
+    "customer": "cus_000010345649",
+    "checkoutSession": null,
+    "paymentLink": null,
+    "value": 15,
+    "netValue": 14.01,
+    "originalValue": null,
+    "interestValue": null,
+    "description": "Teste",
+    "billingType": "PIX",
+    "pixTransaction": "00000000-0000-0000-0000-000000000000",
+    "status": "RECEIVED",
+    "dueDate": "2026-12-14",
+    "originalDueDate": "2026-12-14",
+    "paymentDate": "2026-12-11",
+    "clientPaymentDate": "2026-12-11",
+    "installmentNumber": null,
+    "invoiceUrl": "https://sandbox.asaas.com/i/0_w0emlmj8nyln97",
+    "invoiceNumber": "24988852",
+    "externalReference": null,
+    "deleted": false,
+    "anticipated": false,
+    "anticipable": false,
+    "creditDate": "2026-12-11",
+    "estimatedCreditDate": "2026-12-11",
+    "transactionReceiptUrl": null,
+    "nossoNumero": null,
+    "bankSlipUrl": null,
+    "confirmedDate": "2026-12-11",
+    "pixQrCodeId": "00000000-0000-0000-0000-000000000001",
+    "discount": {
+      "value": 0,
+      "limitDate": null,
+      "dueDateLimitDays": 0,
+      "type": "FIXED"
+    },
+    "fine": {
+      "value": 0,
+      "type": "FIXED"
+    },
+    "interest": {
+      "value": 0,
+      "type": "PERCENTAGE"
+    },
+    "postalService": false,
+    "escrow": null,
+    "refunds": null
+  }
+}

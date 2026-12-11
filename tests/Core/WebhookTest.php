@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Http;
 
 const HDR = ['asaas-access-token' => 'segredo-do-webhook'];
 
-function pendingCharge(string $id = 'pay_080225913252', ChargeStatus $status = ChargeStatus::Pending): Charge
+function pendingCharge(string $id = 'pay_0_w0emlmj8nyln97', ChargeStatus $status = ChargeStatus::Pending): Charge
 {
     $aluno = Aluno::create(['name' => 'Maria', 'email' => 'm@example.com', 'password' => 'x']);
     $customer = $aluno->billingCustomers()->create(['driver' => 'asaas', 'gateway_id' => 'cus_1', 'name' => 'Maria']);
@@ -122,10 +122,45 @@ it('reprocessa um evento que falhou', function () {
 });
 
 it('cobrancas:sync corrige cobrança cujo webhook se perdeu', function () {
-    Http::fake(['*/payments/pay_080225913252' => Http::response(['id' => 'pay_080225913252', 'status' => 'RECEIVED', 'billingType' => 'PIX', 'value' => 150])]);
+    Http::fake(['*/payments/pay_0_w0emlmj8nyln97' => Http::response(['id' => 'pay_0_w0emlmj8nyln97', 'status' => 'RECEIVED', 'billingType' => 'PIX', 'value' => 15])]);
     $charge = pendingCharge();
 
     $this->artisan('cobrancas:sync')->assertSuccessful();
 
     expect($charge->fresh()->status)->toBe(ChargeStatus::Paid);
+});
+
+it('PAYMENT_DELETED real do Asaas cancela a cobrança (status vem PENDING com deleted=true)', function () {
+    $charge = pendingCharge('pay_0_w6aqw3imecx9nc');
+
+    $this->postJson('/cobrancas/webhook/asaas', $this->fixture('webhook_payment_deleted'), HDR)->assertOk();
+
+    expect($charge->fresh()->status)->toBe(ChargeStatus::Canceled)->and($charge->fresh()->canceled_at)->not->toBeNull();
+});
+
+it('aceita o id real do evento, com "&" e sufixo numérico, e grava o payload completo', function () {
+    pendingCharge();
+
+    $this->postJson('/cobrancas/webhook/asaas', $this->fixture('webhook_payment_received'), HDR)->assertOk();
+
+    $call = WebhookCall::first();
+    expect($call->event_id)->toBe('evt_d26e303b238e509335ac9ba210e51b0f&28567992')
+        ->and($call->payload['payment']['netValue'])->toBe(14.01);
+});
+
+it('cobrancas:sync cancela cobrança apagada no Asaas fora do app', function () {
+    Http::fake(['*/payments/pay_0_w6aqw3imecx9nc' => Http::response($this->fixture('payment_boleto_deleted'))]);
+    $charge = pendingCharge('pay_0_w6aqw3imecx9nc');
+
+    $this->artisan('cobrancas:sync')->assertSuccessful();
+
+    expect($charge->fresh()->status)->toBe(ChargeStatus::Canceled);
+});
+
+it('consulta de cobrança estornada devolve Refunded e valor em centavos', function () {
+    Http::fake(['*/payments/pay_0_w0emlmj8nyln97' => Http::response($this->fixture('payment_pix_refunded'))]);
+
+    $data = app(Cobrancas\Core\GatewayManager::class)->driver('asaas')->fetchCharge('pay_0_w0emlmj8nyln97');
+
+    expect($data->status)->toBe(ChargeStatus::Refunded)->and($data->amountCents)->toBe(1500);
 });

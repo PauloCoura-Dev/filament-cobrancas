@@ -15,13 +15,13 @@ function aluno(): Aluno
 it('cria cobrança Pix com QR e copia e cola, valor em centavos', function () {
     Http::fake([
         '*/customers' => Http::response($this->fixture('customer')),
-        '*/payments/pay_080225913252/pixQrCode' => Http::response($this->fixture('pix_qrcode')),
+        '*/payments/pay_0_w0emlmj8nyln97/pixQrCode' => Http::response($this->fixture('pix_qrcode')),
         '*/payments' => Http::response($this->fixture('payment_pix')),
     ]);
 
-    $charge = aluno()->charge(15000)->description('Mensalidade')->pix();
+    $charge = aluno()->charge(1500)->description('Mensalidade')->pix();
 
-    expect($charge->amount_cents)->toBe(15000)
+    expect($charge->amount_cents)->toBe(1500)
         ->and($charge->method)->toBe(BillingMethod::Pix)
         ->and($charge->status)->toBe(ChargeStatus::Pending)
         ->and($charge->pix_payload)->toStartWith('000201')
@@ -30,7 +30,7 @@ it('cria cobrança Pix com QR e copia e cola, valor em centavos', function () {
     Http::assertSent(fn ($r) => $r->url() === 'https://api-sandbox.asaas.com/v3/payments'
         && $r->hasHeader('access_token', 'test_key')
         && $r['billingType'] === 'PIX'
-        && $r['value'] == 150.0
+        && $r['value'] == 15.0
         && $r['customer'] === 'cus_000005401844');
     Http::assertSent(fn ($r) => str_ends_with($r->url(), '/customers') && $r['cpfCnpj'] === '24971563792');
 });
@@ -38,16 +38,16 @@ it('cria cobrança Pix com QR e copia e cola, valor em centavos', function () {
 it('cria cobrança de boleto com linha digitável e URL', function () {
     Http::fake([
         '*/customers' => Http::response($this->fixture('customer')),
-        '*/payments/pay_090336024363/identificationField' => Http::response($this->fixture('boleto_line')),
+        '*/payments/pay_0_w6aqw3imecx9nc/identificationField' => Http::response($this->fixture('boleto_line')),
         '*/payments' => Http::response($this->fixture('payment_boleto')),
     ]);
 
-    $charge = aluno()->charge(9990)->boleto();
+    $charge = aluno()->charge(2500)->boleto();
 
     expect($charge->method)->toBe(BillingMethod::Boleto)
         ->and($charge->boleto_url)->toContain('/b/pdf/')
-        ->and($charge->boleto_line)->toStartWith('0019')
-        ->and($charge->amount_cents)->toBe(9990);
+        ->and($charge->boleto_line)->toBe('46191110000000000000014752721010616600000002500')
+        ->and($charge->amount_cents)->toBe(2500);
 });
 
 it('reaproveita o cliente do gateway em cobranças seguintes', function () {

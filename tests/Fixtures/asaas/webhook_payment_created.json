@@ -1,1 +1,59 @@
-{"id":"evt_created_1","event":"PAYMENT_CREATED","payment":{"object":"payment","id":"pay_080225913252","value":150.00,"billingType":"PIX","status":"PENDING"}}
+{
+  "id": "evt_05b708f961d739ea7eba7e4db318f621&28568046",
+  "event": "PAYMENT_CREATED",
+  "dateCreated": "2026-12-11 08:20:06",
+  "account": {
+    "id": "00000000-0000-0000-0000-000000000000",
+    "ownerId": null
+  },
+  "payment": {
+    "object": "payment",
+    "id": "pay_0_w6aqw3imecx9nc",
+    "dateCreated": "2026-12-11",
+    "customer": "cus_000010345649",
+    "checkoutSession": null,
+    "paymentLink": null,
+    "value": 25,
+    "netValue": 24.01,
+    "originalValue": null,
+    "interestValue": null,
+    "description": null,
+    "billingType": "BOLETO",
+    "canBePaidAfterDueDate": true,
+    "pixTransaction": null,
+    "status": "PENDING",
+    "dueDate": "2026-12-14",
+    "originalDueDate": "2026-12-14",
+    "paymentDate": null,
+    "clientPaymentDate": null,
+    "installmentNumber": null,
+    "invoiceUrl": "https://sandbox.asaas.com/i/0_w6aqw3imecx9nc",
+    "invoiceNumber": "24989173",
+    "externalReference": null,
+    "deleted": false,
+    "anticipated": false,
+    "anticipable": false,
+    "creditDate": null,
+    "estimatedCreditDate": null,
+    "transactionReceiptUrl": null,
+    "nossoNumero": "14752721",
+    "bankSlipUrl": "https://sandbox.asaas.com/b/pdf/0_w6aqw3imecx9nc",
+    "discount": {
+      "value": 0,
+      "limitDate": null,
+      "dueDateLimitDays": 0,
+      "type": "FIXED"
+    },
+    "fine": {
+      "value": 0,
+      "type": "FIXED"
+    },
+    "interest": {
+      "value": 0,
+      "type": "PERCENTAGE"
+    },
+    "postalService": false,
+    "escrow": null,
+    "refunds": null
+  }
+}

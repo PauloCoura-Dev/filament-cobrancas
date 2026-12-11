@@ -42,7 +42,7 @@ composer install && vendor/bin/pest
 
 ## Limitações do MVP
 - Só Asaas. Sem assinaturas, Pix Automático nem régua (Pro).
-- Fixtures em `tests/Fixtures/asaas` foram escritas a partir da documentação do Asaas, **não capturadas do sandbox**; valide com a chave sandbox antes do uso real.
+- Fixtures em `tests/Fixtures/asaas`: parte capturada do sandbox (ver `tests/Fixtures/asaas/README.md`); `customer`, `pix_qrcode`, `PAYMENT_OVERDUE` e `PAYMENT_REFUNDED` ainda são escritas à mão.
 - O evento `PixBlocked` (MED 2.0) não está implementado: o Asaas não tem mapeamento confirmado.
 - “Reenviar link” virou “Abrir link de pagamento”; não há reenvio por e-mail.
 - A matriz do CI (PHP 8.3/8.4 × Laravel 12/13 × Filament 4/5) não foi executada; local só Laravel 13 + Filament 5.

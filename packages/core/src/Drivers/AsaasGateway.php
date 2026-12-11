@@ -130,7 +130,8 @@ class AsaasGateway implements Gateway
 
         return new ChargeData(
             gatewayId: $id,
-            status: self::mapStatus((string) ($payment['status'] ?? 'PENDING')),
+            // Cobrança apagada no Asaas continua com status PENDING e deleted=true.
+            status: ($payment['deleted'] ?? false) ? ChargeStatus::Canceled : self::mapStatus((string) ($payment['status'] ?? 'PENDING')),
             method: $method,
             amountCents: (int) round(((float) ($payment['value'] ?? 0)) * 100),
             dueDate: isset($payment['dueDate']) ? CarbonImmutable::parse($payment['dueDate']) : null,
