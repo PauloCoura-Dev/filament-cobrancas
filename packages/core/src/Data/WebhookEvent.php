@@ -12,5 +12,6 @@ final readonly class WebhookEvent
         public ?string $chargeGatewayId,
         public ?ChargeStatus $status, // status resultante, null se o evento não muda status
         public array $payload,
+        public bool $reopens = false, // cobrança removida e restaurada no gateway
     ) {}
 }

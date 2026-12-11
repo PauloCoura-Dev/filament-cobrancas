@@ -80,7 +80,10 @@ it('falha claro sem chave de API', function () {
 })->throws(GatewayException::class, 'ASAAS_API_KEY');
 
 it('cancela e estorna chamando o gateway', function () {
-    Http::fake(['*' => Http::response(['ok' => true])]);
+    Http::fake([
+        '*/refund' => Http::response(array_merge($this->fixture('payment_pix_refunded'), ['id' => 'pay_b'])),
+        '*' => Http::response(['deleted' => true, 'id' => 'pay_a']),
+    ]);
     $customer = aluno()->billingCustomers()->create(['driver' => 'asaas', 'gateway_id' => 'cus_1', 'name' => 'M']);
     $mk = fn (string $id, ChargeStatus $s) => $customer->charges()->create([
         'driver' => 'asaas', 'gateway_id' => $id, 'method' => 'pix', 'status' => $s, 'amount_cents' => 100,

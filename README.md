@@ -91,5 +91,6 @@ composer install && vendor/bin/pest
 - Só Asaas. Sem assinaturas, Pix Automático nem régua (Pro).
 - Fixtures em `tests/Fixtures/asaas`: parte capturada do sandbox (ver `tests/Fixtures/asaas/README.md`); `customer`, `pix_qrcode`, `PAYMENT_OVERDUE` e `PAYMENT_REFUNDED` ainda são escritas à mão.
 - O evento `PixBlocked` (MED 2.0) não está implementado: o Asaas não tem mapeamento confirmado.
-- “Reenviar link” virou “Abrir link de pagamento”; não há reenvio por e-mail.
+- “Reenviar link” virou “Abrir link de pagamento”: a API v3 do Asaas não tem endpoint para reenviar a notificação de uma cobrança (conferido no índice de docs.asaas.com em 11/12/2026). O reenvio é feito pelo painel do Asaas.
+- Estorno é sempre integral. Estorno Pix ou boleto pode ficar pendente: a cobrança só vira Estornada quando o Asaas conclui (`PAYMENT_REFUNDED` ou `cobrancas:sync`). No sandbox, o estorno pendente é concluído por `POST /v3/sandbox/payment/{id}/refund/confirm`.
 - A matriz do CI (PHP 8.3/8.4 × Laravel 12/13 × Filament 4/5) não foi executada; local só Laravel 13 + Filament 5.

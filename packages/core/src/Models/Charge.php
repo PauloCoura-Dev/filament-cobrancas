@@ -103,11 +103,28 @@ class Charge extends Model
         return $this->transitionTo(ChargeStatus::Canceled);
     }
 
+    /**
+     * Pede o estorno integral. Só marca Estornada se o gateway já concluiu; se ficou
+     * pendente, continua Paga até chegar PAYMENT_REFUNDED (ou o cobrancas:sync ver).
+     * Devolve true se o status mudou agora.
+     */
     public function refund(): bool
     {
-        $this->gateway()->refund($this->gateway_id);
+        $data = $this->gateway()->refund($this->gateway_id);
 
-        return $this->transitionTo(ChargeStatus::Refunded);
+        return $data->status === ChargeStatus::Refunded && $this->transitionTo(ChargeStatus::Refunded);
+    }
+
+    /** Cobrança removida e depois restaurada no gateway volta a ficar em aberto. */
+    public function reopen(ChargeStatus $next): bool
+    {
+        if ($this->status !== ChargeStatus::Canceled || ! in_array($next, [ChargeStatus::Pending, ChargeStatus::Overdue], true)) {
+            return $this->transitionTo($next);
+        }
+
+        $this->forceFill(['status' => $next, 'canceled_at' => null])->save();
+
+        return true;
     }
 
     /** Consulta o gateway e corrige o status (rede de segurança para webhook perdido). */

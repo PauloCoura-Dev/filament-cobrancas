@@ -194,3 +194,56 @@ it('cobrancas:sync detecta estorno feito direto no Asaas em cobrança paga', fun
     expect($charge->fresh()->status)->toBe(ChargeStatus::Refunded);
     Event::assertDispatched(ChargeRefunded::class, 1);
 });
+
+it('estorno pendente no gateway mantém Paga até chegar PAYMENT_REFUNDED', function () {
+    Event::fake([ChargeRefunded::class]);
+    $pendente = array_merge($this->fixture('payment_pix_refunded'), ['status' => 'REFUND_REQUESTED']);
+    $pendente['refunds'][0]['status'] = 'PENDING';
+    Http::fake(['*/payments/pay_0_w0emlmj8nyln97/refund' => Http::response($pendente)]);
+    $charge = pendingCharge(status: ChargeStatus::Paid);
+
+    expect($charge->refund())->toBeFalse()->and($charge->fresh()->status)->toBe(ChargeStatus::Paid);
+    Event::assertNotDispatched(ChargeRefunded::class);
+
+    $this->postJson('/cobrancas/webhook/asaas', $this->fixture('webhook_payment_refunded'), HDR)->assertOk();
+
+    expect($charge->fresh()->status)->toBe(ChargeStatus::Refunded);
+    Event::assertDispatched(ChargeRefunded::class, 1);
+});
+
+it('estorno negado (PAYMENT_REFUND_DENIED) não mexe na cobrança paga', function () {
+    $charge = pendingCharge(status: ChargeStatus::Paid);
+    $evento = $this->fixture('webhook_payment_refunded');
+    $evento['id'] = 'evt_negado';
+    $evento['event'] = 'PAYMENT_REFUND_DENIED';
+    $evento['payment']['status'] = 'RECEIVED';
+
+    $this->postJson('/cobrancas/webhook/asaas', $evento, HDR)->assertOk();
+
+    expect($charge->fresh()->status)->toBe(ChargeStatus::Paid)
+        ->and(WebhookCall::first()->status)->toBe('ignored');
+});
+
+it('PAYMENT_RESTORED reabre cobrança removida; evento atrasado comum não reabre', function () {
+    $charge = pendingCharge('pay_0_w6aqw3imecx9nc', ChargeStatus::Canceled);
+    $atrasado = $this->fixture('webhook_payment_overdue');
+    $atrasado['payment']['id'] = 'pay_0_w6aqw3imecx9nc';
+    $this->postJson('/cobrancas/webhook/asaas', $atrasado, HDR)->assertOk();
+    expect($charge->fresh()->status)->toBe(ChargeStatus::Canceled);
+
+    $restaurada = $this->fixture('webhook_payment_created');
+    $restaurada['id'] = 'evt_restored';
+    $restaurada['event'] = 'PAYMENT_RESTORED';
+    $this->postJson('/cobrancas/webhook/asaas', $restaurada, HDR)->assertOk();
+
+    expect($charge->fresh()->status)->toBe(ChargeStatus::Pending)->and($charge->fresh()->canceled_at)->toBeNull();
+});
+
+it('status intermediários do Asaas não rebaixam cobrança paga no sync', function (string $status) {
+    Http::fake(['*/payments/pay_0_w0emlmj8nyln97' => Http::response(array_merge($this->fixture('payment_pix_refunded'), ['status' => $status]))]);
+    $charge = pendingCharge(status: ChargeStatus::Paid);
+
+    $this->artisan('cobrancas:sync')->assertSuccessful();
+
+    expect($charge->fresh()->status)->toBe(ChargeStatus::Paid);
+})->with(['REFUND_REQUESTED', 'REFUND_IN_PROGRESS', 'RECEIVED', 'CONFIRMED']);

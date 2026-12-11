@@ -17,7 +17,8 @@ interface Gateway
 
     public function cancelCharge(string $gatewayId): void;
 
-    public function refund(string $gatewayId): void;
+    /** Pede o estorno integral e devolve a cobrança como ficou (o estorno pode ficar pendente). */
+    public function refund(string $gatewayId): ChargeData;
 
     public function fetchCharge(string $gatewayId): ChargeData;
 

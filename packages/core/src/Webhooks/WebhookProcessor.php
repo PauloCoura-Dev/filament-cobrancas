@@ -36,7 +36,7 @@ class WebhookProcessor
                 return;
             }
 
-            $charge->transitionTo($event->status);
+            $event->reopens ? $charge->reopen($event->status) : $charge->transitionTo($event->status);
 
             $call->update(['status' => 'processed', 'error' => null, 'processed_at' => now()]);
         } catch (Throwable $e) {

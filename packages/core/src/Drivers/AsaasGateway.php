@@ -56,9 +56,11 @@ class AsaasGateway implements Gateway
         $this->send('delete', "/payments/{$gatewayId}");
     }
 
-    public function refund(string $gatewayId): void
+    public function refund(string $gatewayId): ChargeData
     {
-        $this->send('post', "/payments/{$gatewayId}/refund");
+        // Devolve a cobrança: o estorno Pix/boleto pode ficar pendente (REFUND_REQUESTED,
+        // REFUND_IN_PROGRESS) e só vira REFUNDED depois; aí chega PAYMENT_REFUNDED.
+        return $this->hydrate($this->send('post', "/payments/{$gatewayId}/refund"), withPaymentData: false);
     }
 
     public function fetchCharge(string $gatewayId): ChargeData
@@ -80,11 +82,15 @@ class AsaasGateway implements Gateway
         $type = (string) ($payload['event'] ?? '');
         $payment = $payload['payment'] ?? [];
 
+        // Eventos em https://docs.asaas.com/docs/webhook-para-cobrancas. Os que não mudam o
+        // status (PAYMENT_REFUND_IN_PROGRESS, PAYMENT_REFUND_DENIED, PAYMENT_PARTIALLY_REFUNDED,
+        // visualizações...) são gravados e ficam como "ignored".
         $status = match ($type) {
             'PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED' => ChargeStatus::Paid,
             'PAYMENT_OVERDUE' => ChargeStatus::Overdue,
             'PAYMENT_REFUNDED' => ChargeStatus::Refunded,
             'PAYMENT_DELETED' => ChargeStatus::Canceled,
+            'PAYMENT_RESTORED' => self::mapStatus((string) ($payment['status'] ?? 'PENDING')),
             default => null,
         };
 
@@ -94,6 +100,7 @@ class AsaasGateway implements Gateway
             chargeGatewayId: isset($payment['id']) ? (string) $payment['id'] : null,
             status: $status,
             payload: $payload,
+            reopens: $type === 'PAYMENT_RESTORED',
         );
     }
 
@@ -106,12 +113,15 @@ class AsaasGateway implements Gateway
 
     public static function mapStatus(string $asaasStatus): ChargeStatus
     {
+        // Status da API v3. Estorno pedido ou em andamento ainda é dinheiro recebido;
+        // chargeback só existe em cartão, fora do escopo do MVP.
         return match ($asaasStatus) {
-            'RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH' => ChargeStatus::Paid,
-            'OVERDUE' => ChargeStatus::Overdue,
+            'RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'DUNNING_RECEIVED',
+            'REFUND_REQUESTED', 'REFUND_IN_PROGRESS',
+            'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL' => ChargeStatus::Paid,
+            'OVERDUE', 'DUNNING_REQUESTED' => ChargeStatus::Overdue,
             'REFUNDED' => ChargeStatus::Refunded,
-            'DELETED' => ChargeStatus::Canceled,
-            default => ChargeStatus::Pending,
+            default => ChargeStatus::Pending, // PENDING, AWAITING_RISK_ANALYSIS
         };
     }
 

@@ -73,7 +73,7 @@ it('esconde cancelar em paga e estornar em pendente', function () {
 });
 
 it('estorna cobrança paga pelo painel', function () {
-    Http::fake(['*' => Http::response(['status' => 'REFUNDED'])]);
+    Http::fake(['*' => Http::response(array_merge($this->fixture('payment_pix_refunded'), ['id' => 'pay_2']))]);
     $ch = charge(customer(), 'pay_2', ChargeStatus::Paid);
 
     livewire(ListCharges::class)->callAction(TestAction::make('refundCharge')->table($ch));
