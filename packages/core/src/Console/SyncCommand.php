@@ -11,14 +11,14 @@ class SyncCommand extends Command
 {
     protected $signature = 'cobrancas:sync {--days=30 : Só cobranças criadas nos últimos N dias}';
 
-    protected $description = 'Consulta o gateway e corrige o status de cobranças cujo webhook se perdeu';
+    protected $description = 'Consulta o gateway e corrige o status de cobranças cujo webhook se perdeu (inclui pagas, para pegar estornos)';
 
     public function handle(): int
     {
         $changed = $failed = 0;
 
         Charge::query()
-            ->whereIn('status', [ChargeStatus::Pending, ChargeStatus::Overdue])
+            ->whereIn('status', [ChargeStatus::Pending, ChargeStatus::Overdue, ChargeStatus::Paid])
             ->where('created_at', '>=', now()->subDays((int) $this->option('days')))
             ->each(function (Charge $charge) use (&$changed, &$failed) {
                 try {

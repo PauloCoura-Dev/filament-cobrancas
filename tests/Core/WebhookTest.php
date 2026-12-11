@@ -164,3 +164,33 @@ it('consulta de cobrança estornada devolve Refunded e valor em centavos', funct
 
     expect($data->status)->toBe(ChargeStatus::Refunded)->and($data->amountCents)->toBe(1500);
 });
+
+it('webhook que chega antes da cobrança ser gravada é aplicado quando ela é criada', function () {
+    Event::fake([ChargePaid::class]);
+    // O pagamento chega primeiro: a cobrança ainda não existe localmente.
+    $this->postJson('/cobrancas/webhook/asaas', $this->fixture('webhook_payment_received'), HDR)->assertOk();
+    expect(WebhookCall::first())->status->toBe('ignored')->error->toContain('não encontrada');
+
+    Http::fake([
+        '*/customers' => Http::response($this->fixture('customer')),
+        '*/pixQrCode' => Http::response($this->fixture('pix_qrcode')),
+        '*/payments' => Http::response($this->fixture('payment_pix')),
+    ]);
+    $charge = Aluno::create(['name' => 'Maria', 'email' => 'm@example.com', 'password' => 'x', 'document' => '24971563792'])
+        ->charge(1500)->pix();
+
+    expect($charge->status)->toBe(ChargeStatus::Paid)
+        ->and(WebhookCall::first()->status)->toBe('processed');
+    Event::assertDispatched(ChargePaid::class, 1);
+});
+
+it('cobrancas:sync detecta estorno feito direto no Asaas em cobrança paga', function () {
+    Event::fake([ChargeRefunded::class]);
+    Http::fake(['*/payments/pay_0_w0emlmj8nyln97' => Http::response($this->fixture('payment_pix_refunded'))]);
+    $charge = pendingCharge(status: ChargeStatus::Paid);
+
+    $this->artisan('cobrancas:sync')->assertSuccessful();
+
+    expect($charge->fresh()->status)->toBe(ChargeStatus::Refunded);
+    Event::assertDispatched(ChargeRefunded::class, 1);
+});

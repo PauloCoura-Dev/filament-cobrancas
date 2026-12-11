@@ -23,7 +23,11 @@ class WebhookProcessor
                 : null;
 
             if (! $charge || ! $event->status) {
-                $call->update(['status' => 'ignored', 'error' => null, 'processed_at' => now()]);
+                $call->update([
+                    'status' => 'ignored',
+                    'error' => $charge ? null : 'Cobrança não encontrada localmente (ainda).',
+                    'processed_at' => now(),
+                ]);
 
                 return;
             }

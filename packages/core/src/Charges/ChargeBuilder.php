@@ -6,6 +6,7 @@ use Cobrancas\Core\Data\ChargeRequest;
 use Cobrancas\Core\Enums\BillingMethod;
 use Cobrancas\Core\GatewayManager;
 use Cobrancas\Core\Models\Charge;
+use Cobrancas\Core\Models\WebhookCall;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -79,7 +80,7 @@ class ChargeBuilder
             externalReference: $this->reference,
         ));
 
-        return $customer->charges()->create([
+        $charge = $customer->charges()->create([
             'driver' => $driver,
             'gateway_id' => $data->gatewayId,
             'method' => $data->method,
@@ -94,5 +95,16 @@ class ChargeBuilder
             'pix_payload' => $data->pixPayload,
             'pix_qr_code' => $data->pixQrCode,
         ]);
+
+        // Um webhook pode chegar antes de a cobrança ser gravada (pagamento instantâneo
+        // ou PAYMENT_CREATED). Esses eventos ficaram "ignored": aplica agora.
+        WebhookCall::query()
+            ->where('driver', $driver)
+            ->where('charge_gateway_id', $charge->gateway_id)
+            ->where('status', 'ignored')
+            ->orderBy('id')
+            ->each(fn (WebhookCall $call) => $call->process());
+
+        return $charge->refresh();
     }
 }
