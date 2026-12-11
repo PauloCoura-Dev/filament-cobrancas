@@ -77,7 +77,7 @@ it('evento atrasado não desfaz pagamento (overdue depois de paid)', function ()
 
 it('estorno de cobrança paga dispara ChargeRefunded', function () {
     Event::fake([ChargeRefunded::class]);
-    $charge = pendingCharge(status: ChargeStatus::Paid);
+    $charge = pendingCharge('pay_0_7fngs5tp3p0v9d', ChargeStatus::Paid);
 
     $this->postJson('/cobrancas/webhook/asaas', $this->fixture('webhook_payment_refunded'), HDR)->assertOk();
 
@@ -197,10 +197,10 @@ it('cobrancas:sync detecta estorno feito direto no Asaas em cobrança paga', fun
 
 it('estorno pendente no gateway mantém Paga até chegar PAYMENT_REFUNDED', function () {
     Event::fake([ChargeRefunded::class]);
-    $pendente = array_merge($this->fixture('payment_pix_refunded'), ['status' => 'REFUND_REQUESTED']);
+    $pendente = array_merge($this->fixture('payment_pix_refunded'), ['id' => 'pay_0_7fngs5tp3p0v9d', 'status' => 'REFUND_REQUESTED']);
     $pendente['refunds'][0]['status'] = 'PENDING';
-    Http::fake(['*/payments/pay_0_w0emlmj8nyln97/refund' => Http::response($pendente)]);
-    $charge = pendingCharge(status: ChargeStatus::Paid);
+    Http::fake(['*/payments/pay_0_7fngs5tp3p0v9d/refund' => Http::response($pendente)]);
+    $charge = pendingCharge('pay_0_7fngs5tp3p0v9d', ChargeStatus::Paid);
 
     expect($charge->refund())->toBeFalse()->and($charge->fresh()->status)->toBe(ChargeStatus::Paid);
     Event::assertNotDispatched(ChargeRefunded::class);
@@ -212,7 +212,7 @@ it('estorno pendente no gateway mantém Paga até chegar PAYMENT_REFUNDED', func
 });
 
 it('estorno negado (PAYMENT_REFUND_DENIED) não mexe na cobrança paga', function () {
-    $charge = pendingCharge(status: ChargeStatus::Paid);
+    $charge = pendingCharge('pay_0_7fngs5tp3p0v9d', ChargeStatus::Paid);
     $evento = $this->fixture('webhook_payment_refunded');
     $evento['id'] = 'evt_negado';
     $evento['event'] = 'PAYMENT_REFUND_DENIED';

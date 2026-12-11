@@ -1,11 +1,73 @@
 {
-  "id": "evt_refunded_1",
+  "id": "evt_d313266b1bd58128da69a2a96d82e79e&28570396",
   "event": "PAYMENT_REFUNDED",
+  "dateCreated": "2026-12-11 09:20:54",
+  "account": {
+    "id": "00000000-0000-0000-0000-000000000000",
+    "ownerId": null
+  },
   "payment": {
     "object": "payment",
-    "id": "pay_0_w0emlmj8nyln97",
+    "id": "pay_0_7fngs5tp3p0v9d",
+    "dateCreated": "2026-12-11",
+    "customer": "cus_000010345649",
+    "checkoutSession": null,
+    "paymentLink": null,
     "value": 15,
+    "netValue": 14.01,
+    "originalValue": null,
+    "interestValue": null,
+    "description": "Teste",
     "billingType": "PIX",
-    "status": "REFUNDED"
+    "pixTransaction": null,
+    "status": "REFUNDED",
+    "dueDate": "2026-12-14",
+    "originalDueDate": "2026-12-14",
+    "paymentDate": "2026-12-11",
+    "clientPaymentDate": "2026-12-11",
+    "installmentNumber": null,
+    "invoiceUrl": "https://sandbox.asaas.com/i/0_7fngs5tp3p0v9d",
+    "invoiceNumber": "24990409",
+    "externalReference": null,
+    "deleted": false,
+    "anticipated": false,
+    "anticipable": false,
+    "creditDate": "2026-12-11",
+    "estimatedCreditDate": "2026-12-11",
+    "transactionReceiptUrl": "https://sandbox.asaas.com/000/comprovantes/0000000000000000",
+    "nossoNumero": null,
+    "bankSlipUrl": null,
+    "confirmedDate": "2026-12-11",
+    "refunds": [
+      {
+        "dateCreated": "2026-12-11 09:20:37",
+        "status": "DONE",
+        "value": 15,
+        "endToEndIdentifier": "00000000-0000-0000-0000-000000000003",
+        "transactionReceiptUrl": "https://sandbox.asaas.com/000/comprovantes/0000000000000000",
+        "description": null,
+        "effectiveDate": "2026-12-11 09:20:54",
+        "refundedSplits": null
+      }
+    ],
+    "discount": {
+      "value": 0,
+      "limitDate": null,
+      "dueDateLimitDays": 0,
+      "type": "FIXED"
+    },
+    "fine": {
+      "value": 0,
+      "type": "FIXED"
+    },
+    "interest": {
+      "value": 0,
+      "type": "PERCENTAGE"
+    },
+    "postalService": false,
+    "escrow": null,
+    "walletButtonUrl": null,
+    "lastInvoiceViewedDate": null,
+    "lastBankSlipViewedDate": null
   }
 }
