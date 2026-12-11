@@ -1,0 +1,1 @@
+{"id":"evt_refunded_1","event":"PAYMENT_REFUNDED","payment":{"object":"payment","id":"pay_080225913252","value":150.00,"billingType":"PIX","status":"REFUNDED"}}

@@ -1,0 +1,66 @@
+<?php
+
+return [
+    'group' => 'Billing',
+    'charges' => 'Charges',
+    'charge' => 'Charge',
+    'customers' => 'Customers',
+    'customer' => 'Customer',
+    'webhooks' => 'Received webhooks',
+    'webhook' => 'Webhook',
+    'settings' => 'Settings',
+
+    'fields' => [
+        'customer' => 'Customer',
+        'amount' => 'Amount (BRL)',
+        'method' => 'Payment method',
+        'due_date' => 'Due date',
+        'description' => 'Description',
+        'status' => 'Status',
+        'created_at' => 'Created at',
+        'paid_at' => 'Paid at',
+        'pix_payload' => 'Pix copy and paste',
+        'boleto_line' => 'Boleto line',
+        'name' => 'Name',
+        'document' => 'CPF/CNPJ',
+        'email' => 'Email',
+        'driver' => 'Gateway',
+        'event_type' => 'Event',
+        'attempts' => 'Attempts',
+        'error' => 'Error',
+        'processed_at' => 'Processed at',
+    ],
+
+    'actions' => [
+        'create_charge' => 'New charge',
+        'open_link' => 'Open payment link',
+        'cancel' => 'Cancel charge',
+        'cancel_confirm' => 'The gateway will cancel this charge. This cannot be undone.',
+        'refund' => 'Refund',
+        'refund_confirm' => 'The amount will be returned to the payer by the gateway.',
+        'reprocess' => 'Reprocess',
+        'test_connection' => 'Test connection',
+    ],
+
+    'notifications' => [
+        'created' => 'Charge created',
+        'canceled' => 'Charge canceled',
+        'refunded' => 'Refund requested',
+        'reprocessed' => 'Webhook reprocessed',
+        'gateway_error' => 'The gateway refused the operation',
+        'connection_ok' => 'Gateway connection works',
+        'connection_failed' => 'Gateway connection failed',
+    ],
+
+    'settings_page' => [
+        'environment' => 'Environment',
+        'api_key' => 'API key',
+        'api_key_set' => 'Configured (…:suffix)',
+        'api_key_missing' => 'Not configured. Set ASAAS_API_KEY in .env.',
+        'webhook_url' => 'Webhook URL',
+        'webhook_token' => 'Webhook token',
+        'webhook_token_set' => 'Configured',
+        'webhook_token_missing' => 'Not configured. Set ASAAS_WEBHOOK_TOKEN in .env and the same value in the Asaas dashboard.',
+        'hint' => 'Credentials live in .env, never in the database.',
+    ],
+];

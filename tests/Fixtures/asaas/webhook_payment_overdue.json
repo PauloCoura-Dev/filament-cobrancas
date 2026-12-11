@@ -1,0 +1,1 @@
+{"id":"evt_overdue_1","event":"PAYMENT_OVERDUE","payment":{"object":"payment","id":"pay_080225913252","value":150.00,"billingType":"PIX","status":"OVERDUE"}}

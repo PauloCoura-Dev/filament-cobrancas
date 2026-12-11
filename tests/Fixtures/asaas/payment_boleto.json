@@ -1,0 +1,1 @@
+{"object":"payment","id":"pay_090336024363","customer":"cus_000005401844","value":99.90,"billingType":"BOLETO","status":"PENDING","dueDate":"2026-12-14","invoiceUrl":"https://sandbox.asaas.com/i/090336024363","bankSlipUrl":"https://sandbox.asaas.com/b/pdf/090336024363","deleted":false}

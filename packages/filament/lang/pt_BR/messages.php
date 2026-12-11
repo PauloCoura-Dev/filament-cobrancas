@@ -1,0 +1,66 @@
+<?php
+
+return [
+    'group' => 'Cobranças',
+    'charges' => 'Cobranças',
+    'charge' => 'Cobrança',
+    'customers' => 'Clientes',
+    'customer' => 'Cliente',
+    'webhooks' => 'Webhooks recebidos',
+    'webhook' => 'Webhook',
+    'settings' => 'Configurações',
+
+    'fields' => [
+        'customer' => 'Cliente',
+        'amount' => 'Valor (R$)',
+        'method' => 'Forma de pagamento',
+        'due_date' => 'Vencimento',
+        'description' => 'Descrição',
+        'status' => 'Status',
+        'created_at' => 'Criada em',
+        'paid_at' => 'Paga em',
+        'pix_payload' => 'Pix copia e cola',
+        'boleto_line' => 'Linha digitável',
+        'name' => 'Nome',
+        'document' => 'CPF/CNPJ',
+        'email' => 'E-mail',
+        'driver' => 'Gateway',
+        'event_type' => 'Evento',
+        'attempts' => 'Tentativas',
+        'error' => 'Erro',
+        'processed_at' => 'Processado em',
+    ],
+
+    'actions' => [
+        'create_charge' => 'Nova cobrança',
+        'open_link' => 'Abrir link de pagamento',
+        'cancel' => 'Cancelar cobrança',
+        'cancel_confirm' => 'O gateway cancelará esta cobrança. Esta ação não pode ser desfeita.',
+        'refund' => 'Estornar',
+        'refund_confirm' => 'O valor será devolvido ao pagador pelo gateway.',
+        'reprocess' => 'Reprocessar',
+        'test_connection' => 'Testar conexão',
+    ],
+
+    'notifications' => [
+        'created' => 'Cobrança criada',
+        'canceled' => 'Cobrança cancelada',
+        'refunded' => 'Estorno solicitado',
+        'reprocessed' => 'Webhook reprocessado',
+        'gateway_error' => 'O gateway recusou a operação',
+        'connection_ok' => 'Conexão com o gateway funcionando',
+        'connection_failed' => 'Falha na conexão com o gateway',
+    ],
+
+    'settings_page' => [
+        'environment' => 'Ambiente',
+        'api_key' => 'Chave de API',
+        'api_key_set' => 'Configurada (…:suffix)',
+        'api_key_missing' => 'Não configurada. Defina ASAAS_API_KEY no .env.',
+        'webhook_url' => 'URL do webhook',
+        'webhook_token' => 'Token do webhook',
+        'webhook_token_set' => 'Configurado',
+        'webhook_token_missing' => 'Não configurado. Defina ASAAS_WEBHOOK_TOKEN no .env e o mesmo valor no painel do Asaas.',
+        'hint' => 'As credenciais ficam no .env, nunca no banco.',
+    ],
+];

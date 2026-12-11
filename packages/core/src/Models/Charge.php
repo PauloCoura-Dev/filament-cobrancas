@@ -1,0 +1,113 @@
+<?php
+
+namespace Cobrancas\Core\Models;
+
+use Cobrancas\Core\Enums\BillingMethod;
+use Cobrancas\Core\Enums\ChargeStatus;
+use Cobrancas\Core\Events\ChargeCanceled;
+use Cobrancas\Core\Events\ChargeOverdue;
+use Cobrancas\Core\Events\ChargePaid;
+use Cobrancas\Core\Events\ChargeRefunded;
+use Cobrancas\Core\GatewayManager;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
+
+class Charge extends Model
+{
+    protected $guarded = [];
+
+    protected $hidden = ['pix_qr_code'];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => ChargeStatus::class,
+            'method' => BillingMethod::class,
+            'amount_cents' => 'integer',
+            'due_date' => 'date',
+            'paid_at' => 'datetime',
+            'canceled_at' => 'datetime',
+            'refunded_at' => 'datetime',
+        ];
+    }
+
+    public function getTable(): string
+    {
+        return config('cobrancas.table_prefix', 'billing_').'charges';
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'customer_id');
+    }
+
+    /** Valor em reais, só para exibição. */
+    public function amountFormatted(): string
+    {
+        return 'R$ '.number_format($this->amount_cents / 100, 2, ',', '.');
+    }
+
+    /**
+     * Aplica um novo status respeitando as transições permitidas (um webhook
+     * atrasado nunca "desfaz" um pagamento). Devolve true se mudou algo.
+     */
+    public function transitionTo(ChargeStatus $next): bool
+    {
+        $changed = DB::transaction(function () use ($next) {
+            $fresh = static::query()->lockForUpdate()->find($this->getKey());
+
+            if (! $fresh->status->canTransitionTo($next)) {
+                $this->setRawAttributes($fresh->getAttributes(), true);
+
+                return false;
+            }
+
+            $fresh->status = $next;
+            match ($next) {
+                ChargeStatus::Paid => $fresh->paid_at ??= now(),
+                ChargeStatus::Canceled => $fresh->canceled_at ??= now(),
+                ChargeStatus::Refunded => $fresh->refunded_at ??= now(),
+                default => null,
+            };
+            $fresh->save();
+            $this->setRawAttributes($fresh->getAttributes(), true);
+
+            return true;
+        });
+
+        if ($changed) {
+            match ($next) {
+                ChargeStatus::Paid => ChargePaid::dispatch($this),
+                ChargeStatus::Overdue => ChargeOverdue::dispatch($this),
+                ChargeStatus::Refunded => ChargeRefunded::dispatch($this),
+                ChargeStatus::Canceled => ChargeCanceled::dispatch($this),
+                default => null,
+            };
+        }
+
+        return $changed;
+    }
+
+    public function cancel(): bool
+    {
+        app(GatewayManager::class)->driver($this->driver)->cancelCharge($this->gateway_id);
+
+        return $this->transitionTo(ChargeStatus::Canceled);
+    }
+
+    public function refund(): bool
+    {
+        app(GatewayManager::class)->driver($this->driver)->refund($this->gateway_id);
+
+        return $this->transitionTo(ChargeStatus::Refunded);
+    }
+
+    /** Consulta o gateway e corrige o status (rede de segurança para webhook perdido). */
+    public function syncFromGateway(): bool
+    {
+        $data = app(GatewayManager::class)->driver($this->driver)->fetchCharge($this->gateway_id);
+
+        return $this->transitionTo($data->status);
+    }
+}

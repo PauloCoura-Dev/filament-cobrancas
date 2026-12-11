@@ -1,0 +1,151 @@
+<?php
+
+use Cobrancas\Core\Enums\ChargeStatus;
+use Cobrancas\Core\Models\Charge;
+use Cobrancas\Core\Models\Customer;
+use Cobrancas\Core\Models\WebhookCall;
+use Cobrancas\Filament\Actions\CreateChargeAction;
+use Cobrancas\Filament\Pages\Settings;
+use Cobrancas\Filament\Resources\ChargeResource\Pages\ListCharges;
+use Cobrancas\Filament\Resources\ChargeResource\Pages\ViewCharge;
+use Cobrancas\Filament\Resources\CustomerResource\Pages\ListCustomers;
+use Cobrancas\Filament\Resources\WebhookCallResource\Pages\ListWebhookCalls;
+use Illuminate\Support\Facades\Http;
+use Filament\Actions\Testing\TestAction;
+use function Pest\Livewire\livewire;
+
+function customer(): Customer
+{
+    return Customer::create(['driver' => 'asaas', 'gateway_id' => 'cus_000005401844', 'name' => 'Maria Souza', 'email' => 'maria@example.com']);
+}
+
+function charge(Customer $c, string $id = 'pay_1', ChargeStatus $s = ChargeStatus::Pending, string $method = 'pix'): Charge
+{
+    return $c->charges()->create([
+        'driver' => 'asaas', 'gateway_id' => $id, 'method' => $method, 'status' => $s, 'amount_cents' => 15000,
+        'due_date' => today()->addDays(2), 'pix_payload' => '000201abc', 'invoice_url' => 'https://sandbox.asaas.com/i/1',
+    ]);
+}
+
+it('lista cobranças e filtra por status', function () {
+    $c = customer();
+    $pending = charge($c, 'pay_1');
+    $paid = charge($c, 'pay_2', ChargeStatus::Paid);
+
+    livewire(ListCharges::class)
+        ->assertCanSeeTableRecords([$pending, $paid])
+        ->filterTable('status', ['paid'])
+        ->assertCanSeeTableRecords([$paid])
+        ->assertCanNotSeeTableRecords([$pending]);
+});
+
+it('mostra valor formatado em reais', function () {
+    charge(customer());
+
+    livewire(ListCharges::class)->assertSee('R$ 150,00')->assertSee('Maria Souza');
+});
+
+it('abre o detalhe com Pix copia e cola', function () {
+    $ch = charge(customer());
+
+    livewire(ViewCharge::class, ['record' => $ch->getKey()])->assertSee('000201abc');
+});
+
+it('cancela cobrança pendente pelo painel', function () {
+    Http::fake(['*' => Http::response(['deleted' => true])]);
+    $ch = charge(customer());
+
+    livewire(ListCharges::class)->callAction(TestAction::make('cancelCharge')->table($ch));
+
+    expect($ch->fresh()->status)->toBe(ChargeStatus::Canceled);
+    Http::assertSent(fn ($r) => $r->method() === 'DELETE');
+});
+
+it('esconde cancelar em paga e estornar em pendente', function () {
+    $c = customer();
+    $pending = charge($c, 'pay_1');
+    $paid = charge($c, 'pay_2', ChargeStatus::Paid);
+
+    livewire(ListCharges::class)
+        ->assertActionHidden(TestAction::make('cancelCharge')->table($paid))
+        ->assertActionHidden(TestAction::make('refundCharge')->table($pending))
+        ->assertActionVisible(TestAction::make('refundCharge')->table($paid));
+});
+
+it('estorna cobrança paga pelo painel', function () {
+    Http::fake(['*' => Http::response(['status' => 'REFUNDED'])]);
+    $ch = charge(customer(), 'pay_2', ChargeStatus::Paid);
+
+    livewire(ListCharges::class)->callAction(TestAction::make('refundCharge')->table($ch));
+
+    expect($ch->fresh()->status)->toBe(ChargeStatus::Refunded);
+});
+
+it('erro do gateway no cancelamento não altera o status', function () {
+    Http::fake(['*' => Http::response(['errors' => [['description' => 'Não pode cancelar']]], 400)]);
+    $ch = charge(customer());
+
+    livewire(ListCharges::class)->callAction(TestAction::make('cancelCharge')->table($ch));
+
+    expect($ch->fresh()->status)->toBe(ChargeStatus::Pending);
+});
+
+it('cria cobrança Pix pelo cabeçalho escolhendo o cliente', function () {
+    Http::fake([
+        '*/pixQrCode' => Http::response($this->fixture('pix_qrcode')),
+        '*/payments' => Http::response($this->fixture('payment_pix')),
+    ]);
+    $c = customer();
+
+    livewire(ListCharges::class)
+        ->callAction('createCharge', ['customer_id' => $c->id, 'amount' => '150.00', 'method' => 'pix', 'due_date' => today()->addDay()->toDateString()])
+        ->assertHasNoActionErrors();
+
+    expect(Charge::first())->amount_cents->toBe(15000)->pix_payload->toStartWith('000201');
+});
+
+it('valida valor obrigatório na criação', function () {
+    livewire(ListCharges::class)
+        ->callAction('createCharge', ['customer_id' => customer()->id, 'amount' => null, 'method' => 'pix'])
+        ->assertHasActionErrors(['amount' => 'required']);
+});
+
+it('lista clientes e oferece cobrança por linha', function () {
+    $c = customer();
+
+    livewire(ListCustomers::class)
+        ->assertCanSeeTableRecords([$c])
+        ->assertActionVisible(TestAction::make('createCharge')->table($c));
+});
+
+it('reprocessa webhook com falha pelo painel', function () {
+    $c = customer();
+    $ch = charge($c, 'pay_080225913252');
+    $call = WebhookCall::create([
+        'driver' => 'asaas', 'event_id' => 'evt_1', 'event_type' => 'PAYMENT_RECEIVED',
+        'payload' => $this->fixture('webhook_payment_received'), 'status' => 'failed', 'error' => 'boom',
+    ]);
+
+    livewire(ListWebhookCalls::class)
+        ->assertCanSeeTableRecords([$call])
+        ->callAction(TestAction::make('reprocess')->table($call));
+
+    expect($call->fresh()->status)->toBe('processed')->and($ch->fresh()->status)->toBe(ChargeStatus::Paid);
+});
+
+it('página de configurações mascara a chave e testa conexão', function () {
+    config(['cobrancas.drivers.asaas.api_key' => '$aact_secretaaaaaaaaaaaa1234']);
+    Http::fake(['*/customers*' => Http::response(['data' => []])]);
+
+    livewire(Settings::class)
+        ->assertSee('1234')
+        ->assertDontSee('secretaaaa')
+        ->callAction('testConnection');
+
+    Http::assertSent(fn ($r) => str_contains($r->url(), '/customers'));
+});
+
+it('registra as rotas do painel', function () {
+    $this->get('/admin/charges')->assertOk();
+    $this->get('/admin/cobrancas-configuracoes')->assertOk();
+});

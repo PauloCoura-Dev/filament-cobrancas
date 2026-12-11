@@ -1,0 +1,30 @@
+{
+    "name": "cobrancas/monorepo",
+    "description": "Monorepo de desenvolvimento do Filament Cobranças",
+    "type": "project",
+    "license": "MIT",
+    "repositories": [
+        { "type": "path", "url": "packages/core", "options": { "symlink": true } },
+        { "type": "path", "url": "packages/filament", "options": { "symlink": true } }
+    ],
+    "require": {
+        "php": "^8.3",
+        "cobrancas/core": "@dev",
+        "cobrancas/filament": "@dev"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^10.0|^11.0",
+        "pestphp/pest": "^3.0|^4.0|^5.0",
+        "pestphp/pest-plugin-laravel": "^3.0|^4.0|^5.0",
+        "pestphp/pest-plugin-livewire": "^3.0|^4.0|^5.0"
+    },
+    "autoload-dev": {
+        "psr-4": { "Cobrancas\\Tests\\": "tests/" }
+    },
+    "config": {
+        "allow-plugins": { "pestphp/pest-plugin": true },
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

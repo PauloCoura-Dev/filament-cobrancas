@@ -1,0 +1,1 @@
+{"id":"evt_created_1","event":"PAYMENT_CREATED","payment":{"object":"payment","id":"pay_080225913252","value":150.00,"billingType":"PIX","status":"PENDING"}}
