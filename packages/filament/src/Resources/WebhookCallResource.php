@@ -49,6 +49,7 @@ class WebhookCallResource extends Resource
                 TextColumn::make('event_type')->label(__($m.'fields.event_type'))->searchable(),
                 TextColumn::make('charge_gateway_id')->label(__($m.'charge'))->searchable()->copyable(),
                 TextColumn::make('status')->badge()->label(__($m.'fields.status'))
+                    ->formatStateUsing(fn (string $state) => __($m.'webhook_status.'.$state))
                     ->color(fn (string $state) => match ($state) {
                         'processed' => 'success', 'failed' => 'danger', 'ignored' => 'gray', default => 'warning',
                     }),
@@ -58,7 +59,7 @@ class WebhookCallResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('status')->label(__($m.'fields.status'))
-                    ->options(['received' => 'received', 'processed' => 'processed', 'ignored' => 'ignored', 'failed' => 'failed']),
+                    ->options(collect(['received', 'processed', 'ignored', 'failed'])->mapWithKeys(fn (string $s) => [$s => __($m.'webhook_status.'.$s)])->all()),
             ])
             ->recordActions([
                 Action::make('reprocess')

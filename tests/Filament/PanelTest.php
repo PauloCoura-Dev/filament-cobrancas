@@ -177,3 +177,13 @@ it('atualiza o detalhe sozinho até a cobrança ser paga', function () {
         ->assertSee(ChargeStatus::Paid->label())
         ->assertDontSeeHtml('wire:poll');
 });
+
+it('mostra o status do webhook traduzido', function () {
+    app()->setLocale('pt_BR');
+    WebhookCall::create([
+        'driver' => 'asaas', 'event_id' => 'evt_traduzido', 'event_type' => 'PAYMENT_RECEIVED', 'charge_gateway_id' => 'pay_1',
+        'payload' => $this->fixture('webhook_payment_received'), 'status' => 'processed',
+    ]);
+
+    livewire(ListWebhookCalls::class)->assertSee('Processado');
+});

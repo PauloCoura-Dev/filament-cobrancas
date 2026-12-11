@@ -65,4 +65,11 @@ return [
         'webhook_token_missing' => 'Not configured. Set ASAAS_WEBHOOK_TOKEN in .env and the same value in the Asaas dashboard.',
         'hint' => 'Credentials live in .env, never in the database.',
     ],
+
+    'webhook_status' => [
+        'received' => 'Received',
+        'processed' => 'Processed',
+        'ignored' => 'Ignored',
+        'failed' => 'Failed',
+    ],
 ];

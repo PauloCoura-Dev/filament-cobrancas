@@ -65,4 +65,11 @@ return [
         'webhook_token_missing' => 'Não configurado. Defina ASAAS_WEBHOOK_TOKEN no .env e o mesmo valor no painel do Asaas.',
         'hint' => 'As credenciais ficam no .env, nunca no banco.',
     ],
+
+    'webhook_status' => [
+        'received' => 'Recebido',
+        'processed' => 'Processado',
+        'ignored' => 'Ignorado',
+        'failed' => 'Falhou',
+    ],
 ];
