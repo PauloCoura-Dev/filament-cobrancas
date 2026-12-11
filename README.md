@@ -101,7 +101,7 @@ Schedule::command('cobrancas:sync')->hourly();
 
 O plugin traz:
 
-- **Cobranças:** filtros, link de pagamento, cancelamento e estorno.
+- **Cobranças:** filtros, link de pagamento, cancelamento e estorno. O detalhe mostra o QR Code do Pix e se atualiza sozinho enquanto a cobrança está em aberto: quando o webhook chega, o status muda na tela sem recarregar.
 - **Clientes:** com a ação "Nova cobrança".
 - **Webhooks recebidos:** com reprocessamento.
 - **Configurações:** mostra a chave mascarada e testa a conexão.

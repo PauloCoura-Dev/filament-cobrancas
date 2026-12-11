@@ -9,6 +9,7 @@ use Cobrancas\Core\Models\Charge;
 use Cobrancas\Filament\Resources\ChargeResource\Pages\ListCharges;
 use Cobrancas\Filament\Resources\ChargeResource\Pages\ViewCharge;
 use Filament\Actions\Action;
+use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
@@ -62,6 +63,9 @@ class ChargeResource extends Resource
             TextEntry::make('due_date')->label(__($m.'due_date'))->date('d/m/Y'),
             TextEntry::make('paid_at')->label(__($m.'paid_at'))->dateTime('d/m/Y H:i')->placeholder('—'),
             TextEntry::make('description')->label(__($m.'description'))->placeholder('—'),
+            ImageEntry::make('pix_qr_code')->label(__($m.'pix_qr_code'))
+                ->state(fn (Charge $r) => filled($r->pix_qr_code) ? 'data:image/png;base64,'.$r->pix_qr_code : null)
+                ->imageSize(200)->visible(fn (Charge $r) => filled($r->pix_qr_code) && $r->status->isOpen())->columnSpanFull(),
             TextEntry::make('pix_payload')->label(__($m.'pix_payload'))->copyable()->visible(fn (Charge $r) => filled($r->pix_payload))->columnSpanFull(),
             TextEntry::make('boleto_line')->label(__($m.'boleto_line'))->copyable()->visible(fn (Charge $r) => filled($r->boleto_line))->columnSpanFull(),
         ])->columns(2);

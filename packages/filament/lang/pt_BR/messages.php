@@ -20,6 +20,7 @@ return [
         'created_at' => 'Criada em',
         'paid_at' => 'Paga em',
         'pix_payload' => 'Pix copia e cola',
+        'pix_qr_code' => 'QR Code Pix',
         'boleto_line' => 'Linha digitável',
         'name' => 'Nome',
         'document' => 'CPF/CNPJ',

@@ -149,3 +149,31 @@ it('registra as rotas do painel', function () {
     $this->get('/admin/charges')->assertOk();
     $this->get('/admin/cobrancas-configuracoes')->assertOk();
 });
+
+it('mostra o QR Code do Pix enquanto a cobrança está em aberto', function () {
+    $ch = charge(customer());
+    $ch->update(['pix_qr_code' => 'iVBORw0KGgoQR']);
+
+    livewire(ViewCharge::class, ['record' => $ch->getKey()])
+        ->assertSee('data:image/png;base64,iVBORw0KGgoQR', escape: false);
+
+    $ch->update(['status' => ChargeStatus::Paid]);
+
+    livewire(ViewCharge::class, ['record' => $ch->getKey()])
+        ->assertDontSee('data:image/png;base64,iVBORw0KGgoQR', escape: false);
+});
+
+it('atualiza o detalhe sozinho até a cobrança ser paga', function () {
+    $ch = charge(customer());
+
+    $page = livewire(ViewCharge::class, ['record' => $ch->getKey()])
+        ->assertSeeHtml('wire:poll.5s="refreshCharge"')
+        ->assertSee(ChargeStatus::Pending->label());
+
+    // o webhook marca como paga em outra requisição
+    Charge::query()->whereKey($ch->getKey())->update(['status' => ChargeStatus::Paid->value, 'paid_at' => now()]);
+
+    $page->call('refreshCharge')
+        ->assertSee(ChargeStatus::Paid->label())
+        ->assertDontSeeHtml('wire:poll');
+});

@@ -41,4 +41,10 @@ enum ChargeStatus: string
             self::Canceled, self::Refunded => false,
         };
     }
+
+    /** Cobrança que ainda pode ser paga. */
+    public function isOpen(): bool
+    {
+        return $this === self::Pending || $this === self::Overdue;
+    }
 }

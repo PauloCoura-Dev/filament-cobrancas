@@ -20,6 +20,7 @@ return [
         'created_at' => 'Created at',
         'paid_at' => 'Paid at',
         'pix_payload' => 'Pix copy and paste',
+        'pix_qr_code' => 'Pix QR code',
         'boleto_line' => 'Boleto line',
         'name' => 'Name',
         'document' => 'CPF/CNPJ',
