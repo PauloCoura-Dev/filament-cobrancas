@@ -25,13 +25,23 @@ class CobrancasServiceProvider extends ServiceProvider
             $this->commands([SyncCommand::class]);
 
             $this->publishes([__DIR__.'/../config/cobrancas.php' => config_path('cobrancas.php')], 'cobrancas-config');
+            // Rodar de novo após atualizar o pacote publica só as migrações novas.
             $this->publishes([
-                __DIR__.'/../database/migrations/create_billing_tables.php.stub'
-                    => database_path('migrations/'.date('Y_m_d_His').'_create_billing_tables.php'),
-                __DIR__.'/../database/migrations/add_account_to_billing_tables.php.stub'
-                    => database_path('migrations/'.date('Y_m_d_His', time() + 1).'_add_account_to_billing_tables.php'),
+                __DIR__.'/../database/migrations/create_billing_tables.php.stub' => $this->migrationTarget('create_billing_tables', 0),
+                __DIR__.'/../database/migrations/add_account_to_billing_tables.php.stub' => $this->migrationTarget('add_account_to_billing_tables', 1),
             ], 'cobrancas-migrations');
             $this->publishes([__DIR__.'/../lang' => lang_path('vendor/cobrancas')], 'cobrancas-lang');
         }
+    }
+
+    /**
+     * Caminho de destino de uma migração: o arquivo já publicado, se existir (o
+     * vendor:publish então o pula), ou um novo com a data de agora.
+     */
+    private function migrationTarget(string $name, int $order): string
+    {
+        $existing = glob(database_path("migrations/*_{$name}.php")) ?: [];
+
+        return $existing[0] ?? database_path('migrations/'.date('Y_m_d_His', time() + $order)."_{$name}.php");
     }
 }

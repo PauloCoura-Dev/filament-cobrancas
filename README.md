@@ -78,8 +78,8 @@ Guarde essas chaves com o cast `encrypted` do Laravel. O webhook de cada conta f
 `/cobrancas/webhook/asaas/{conta}`, validado com o token dessa conta. Cobrança, cancelamento,
 estorno e `cobrancas:sync` usam a conta em que a cobrança foi criada.
 
-Quem já publicou as migrações deve publicar de novo (`--tag=cobrancas-migrations`) para
-receber a nova, que adiciona a coluna `account`.
+Ao atualizar o pacote, rode de novo `php artisan vendor:publish --tag=cobrancas-migrations`
+e `php artisan migrate`: só as migrações novas são publicadas (a coluna `account` veio assim).
 
 ## Desenvolvimento
 
