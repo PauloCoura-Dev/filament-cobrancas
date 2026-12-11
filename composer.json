@@ -4,8 +4,26 @@
     "type": "project",
     "license": "MIT",
     "repositories": [
-        { "type": "path", "url": "packages/core", "options": { "symlink": true } },
-        { "type": "path", "url": "packages/filament", "options": { "symlink": true } }
+        {
+            "type": "path",
+            "url": "packages/core",
+            "options": {
+                "symlink": true,
+                "versions": {
+                    "cobrancas/core": "0.1.x-dev"
+                }
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/filament",
+            "options": {
+                "symlink": true,
+                "versions": {
+                    "cobrancas/filament": "0.1.x-dev"
+                }
+            }
+        }
     ],
     "require": {
         "php": "^8.3",
@@ -19,10 +37,14 @@
         "pestphp/pest-plugin-livewire": "^3.0|^4.0|^5.0"
     },
     "autoload-dev": {
-        "psr-4": { "Cobrancas\\Tests\\": "tests/" }
+        "psr-4": {
+            "Cobrancas\\Tests\\": "tests/"
+        }
     },
     "config": {
-        "allow-plugins": { "pestphp/pest-plugin": true },
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
         "sort-packages": true
     },
     "minimum-stability": "stable",

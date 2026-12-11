@@ -20,3 +20,30 @@ jobs:
       - run: composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" "filament/filament:${{ matrix.filament }}" --no-interaction --no-update
       - run: composer update --prefer-dist --no-interaction -W
       - run: vendor/bin/pest
+
+  # Publica packages/core e packages/filament nos repositórios lidos pelo Packagist.
+  # Roda só depois de toda a matriz passar, em push na main ou em tag (v0.1.0...).
+  split:
+    needs: pest
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - { dir: core, repo: cobrancas-core }
+          - { dir: filament, repo: cobrancas-filament }
+    name: Split ${{ matrix.package.dir }} -> ${{ matrix.package.repo }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: danharrin/monorepo-split-github-action@14e42e2437f674b8987c1f50ca3689116aea1893 # v2.4.5
+        env:
+          GITHUB_TOKEN: ${{ secrets.SPLIT_TOKEN }}
+        with:
+          package_directory: packages/${{ matrix.package.dir }}
+          repository_organization: PauloCoura-Dev
+          repository_name: ${{ matrix.package.repo }}
+          branch: main
+          tag: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          user_name: github-actions[bot]
+          user_email: 41898282+github-actions[bot]@users.noreply.github.com

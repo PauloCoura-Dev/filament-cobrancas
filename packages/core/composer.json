@@ -12,13 +12,39 @@
         "illuminate/routing": "^12.0|^13.0"
     },
     "autoload": {
-        "psr-4": { "Cobrancas\\Core\\": "src/" }
+        "psr-4": {
+            "Cobrancas\\Core\\": "src/"
+        }
     },
     "extra": {
         "laravel": {
-            "providers": ["Cobrancas\\Core\\CobrancasServiceProvider"],
-            "aliases": { "Cobranca": "Cobrancas\\Core\\Facades\\Cobranca" }
+            "providers": [
+                "Cobrancas\\Core\\CobrancasServiceProvider"
+            ],
+            "aliases": {
+                "Cobranca": "Cobrancas\\Core\\Facades\\Cobranca"
+            }
         }
     },
-    "minimum-stability": "stable"
+    "keywords": [
+        "laravel",
+        "asaas",
+        "pix",
+        "boleto",
+        "cobranca",
+        "webhook",
+        "payments",
+        "brasil"
+    ],
+    "homepage": "https://github.com/PauloCoura-Dev/cobrancas-core",
+    "support": {
+        "issues": "https://github.com/PauloCoura-Dev/filament-cobrancas/issues",
+        "source": "https://github.com/PauloCoura-Dev/cobrancas-core"
+    },
+    "authors": [
+        {
+            "name": "Paulo Coura",
+            "homepage": "https://github.com/PauloCoura-Dev"
+        }
+    ]
 }
