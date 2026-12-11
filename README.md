@@ -1,43 +1,125 @@
-# Filament Cobranças
+# Cobranças para Filament
 
-Cobrança avulsa por **Pix** e **boleto** no Laravel, com painel **Filament**. MVP: gateway Asaas.
+[![Packagist](https://img.shields.io/packagist/v/cobrancas/filament.svg)](https://packagist.org/packages/cobrancas/filament)
+[![Testes](https://github.com/PauloCoura-Dev/filament-cobrancas/actions/workflows/tests.yml/badge.svg)](https://github.com/PauloCoura-Dev/filament-cobrancas/actions/workflows/tests.yml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 
-| Pacote | O que é |
-|---|---|
-| `packages/core` (`cobrancas/core`) | Contrato `Gateway`, driver Asaas, modelos, migração, webhook idempotente, eventos, `cobrancas:sync` |
-| `packages/filament` (`cobrancas/filament`) | Plugin: recursos de Cobranças, Clientes e Webhooks, `CreateChargeAction`, página de configurações |
+Cobrança avulsa por **Pix** e **boleto** no Laravel, pelo **Asaas**, com webhook idempotente e painel pronto no **Filament**.
 
-## Uso
-
-```bash
-php artisan vendor:publish --tag=cobrancas-migrations && php artisan migrate
+```php
+$cliente->charge(15000)->due(now()->addDays(3))->pix(); // R$ 150,00
 ```
 
+> **Beta (0.x).** O fluxo completo (criação, pagamento, cancelamento e estorno) foi validado no sandbox do Asaas, mas o pacote ainda não roda em produção. A API pode mudar até a 1.0. Use, teste e [conte o que falta](https://github.com/PauloCoura-Dev/filament-cobrancas/issues).
+
+| Pacote | Para quê |
+|---|---|
+| [`cobrancas/core`](https://packagist.org/packages/cobrancas/core) | Qualquer app Laravel: driver Asaas, modelos, migrações, webhook, eventos e `cobrancas:sync` |
+| [`cobrancas/filament`](https://packagist.org/packages/cobrancas/filament) | Plugin do Filament: telas de cobranças, clientes e webhooks, ação "Nova cobrança" e página de configurações. Instala o core junto |
+
+**Requisitos:** PHP 8.3+, Laravel 12 ou 13 e, para o plugin, Filament 4 ou 5.
+
+## Instalação
+
+```bash
+composer require cobrancas/filament   # ou só cobrancas/core, sem o painel
+php artisan vendor:publish --tag=cobrancas-migrations
+php artisan migrate
+```
+
+No `.env`:
+
 ```dotenv
-ASAAS_ENV=sandbox
+ASAAS_ENV=sandbox            # production quando for para valer
 ASAAS_API_KEY=...
-ASAAS_WEBHOOK_TOKEN=...   # o mesmo valor cadastrado no webhook do Asaas (header asaas-access-token)
+ASAAS_WEBHOOK_TOKEN=...      # o mesmo token cadastrado no webhook do Asaas
+```
+
+Para mudar o prefixo das tabelas (`billing_`) ou a rota do webhook, publique a configuração com `php artisan vendor:publish --tag=cobrancas-config`.
+
+## Cobrando
+
+Qualquer model pode ser cliente:
+
+```php
+use Cobrancas\Core\Concerns\Billable;
+
+class Aluno extends Model
+{
+    use Billable; // usa name, document (ou cpf_cnpj) e email; sobrescreva billingName(), billingDocument() e billingEmail() se precisar
+}
 ```
 
 ```php
-class Aluno extends Model { use \Cobrancas\Core\Concerns\Billable; }
+$charge = $aluno->charge(15000)->description('Mensalidade de março')->pix(); // valores em centavos
+$charge->pix_payload;  // Pix copia e cola
+$charge->pix_qr_code;  // QR Code em PNG (base64)
 
-$charge = $aluno->charge(15000)->description('Mensalidade')->pix();   // valor em centavos
-$charge->pix_payload;   // copia e cola
-$charge->pix_qr_code;   // PNG em base64
-$aluno->charge(9990)->due(now()->addDays(5))->boleto()->boleto_line;
+$charge = $aluno->charge(9990)->due(now()->addDays(5))->boleto();
+$charge->boleto_line;  // linha digitável
+$charge->invoice_url;  // página de pagamento do Asaas
+
+$charge->cancel();
+$charge->refund();     // estorno integral
 ```
 
-Webhook: `POST /cobrancas/webhook/asaas`. Escute `ChargePaid`, `ChargeOverdue`, `ChargeRefunded`, `ChargeCanceled` para liberar o produto.
-Cada chamada é gravada bruta em `billing_webhook_calls` (índice único por evento) antes de processar. Um evento atrasado nunca desfaz um pagamento.
-Rode `cobrancas:sync` agendado (ex.: de hora em hora) como rede de segurança.
+O cliente é criado no Asaas na primeira cobrança e reaproveitado nas seguintes.
 
-Painel: `->plugin(\Cobrancas\Filament\CobrancasPlugin::make())`. As telas não trazem policies: proteja-as com as do seu app.
+## Webhook
+
+1. No Asaas, em **Integrações → Webhooks**, cadastre a URL `https://seu-app.com/cobrancas/webhook/asaas`, o mesmo token do `ASAAS_WEBHOOK_TOKEN` e os eventos de cobrança.
+2. Ouça os eventos para liberar ou bloquear o seu produto:
+
+```php
+use Cobrancas\Core\Events\ChargePaid;
+
+Event::listen(function (ChargePaid $event) {
+    $event->charge->customer->billable->liberarAcesso();
+});
+```
+
+Eventos: `ChargePaid`, `ChargeOverdue`, `ChargeRefunded` e `ChargeCanceled`.
+
+Como o webhook é tratado:
+
+- Cada chamada é gravada como chegou em `billing_webhook_calls`, com índice único por evento, antes de ser processada. Um evento repetido não é processado duas vezes, e um evento atrasado nunca desfaz um pagamento.
+- Requisição sem o token certo recebe 401.
+- Por padrão o processamento vai para a fila (`COBRANCAS_WEBHOOK_QUEUE=true`), então rode um worker.
+- Agende o `cobrancas:sync`: ele confere no Asaas as cobranças em aberto e cobre um webhook que se perca.
+
+```php
+// routes/console.php
+Schedule::command('cobrancas:sync')->hourly();
+```
+
+## Painel Filament
+
+```php
+// app/Providers/Filament/AdminPanelProvider.php
+->plugin(\Cobrancas\Filament\CobrancasPlugin::make())
+```
+
+O plugin traz:
+
+- **Cobranças:** filtros, link de pagamento, cancelamento e estorno.
+- **Clientes:** com a ação "Nova cobrança".
+- **Webhooks recebidos:** com reprocessamento.
+- **Configurações:** mostra a chave mascarada e testa a conexão.
+
+Para cobrar a partir de um recurso seu, use a mesma ação:
+
+```php
+use Cobrancas\Filament\Actions\CreateChargeAction;
+
+// na tabela de um recurso cujo model usa Billable
+->recordActions([CreateChargeAction::make()])
+```
+
+As telas não trazem policies: proteja-as com as do seu app. Os textos vêm em português e inglês.
 
 ## Várias contas (SaaS multiempresa)
 
-Por padrão há uma conta Asaas por app, vinda do `.env`. Quando cada cliente do seu SaaS
-cobra na própria conta, diga a conta no model:
+Por padrão há uma conta Asaas por app, configurada no `.env`. Quando cada cliente do seu SaaS cobra na própria conta, informe a conta no model:
 
 ```php
 class Aluno extends Model
@@ -51,8 +133,7 @@ class Aluno extends Model
 }
 ```
 
-As credenciais de cada conta vêm de um `CredentialsResolver`. O padrão lê
-`cobrancas.accounts.{conta}.asaas` no config; para guardar no banco, implemente a interface:
+As credenciais de cada conta vêm de um `CredentialsResolver`. O padrão lê `cobrancas.accounts.{conta}.asaas` no config. Para guardá-las no banco, implemente a interface:
 
 ```php
 use Cobrancas\Core\Contracts\CredentialsResolver;
@@ -74,23 +155,30 @@ class EmpresaCredentials implements CredentialsResolver
 $this->app->bind(CredentialsResolver::class, EmpresaCredentials::class);
 ```
 
-Guarde essas chaves com o cast `encrypted` do Laravel. O webhook de cada conta fica em
-`/cobrancas/webhook/asaas/{conta}`, validado com o token dessa conta. Cobrança, cancelamento,
-estorno e `cobrancas:sync` usam a conta em que a cobrança foi criada.
+Guarde essas chaves com o cast `encrypted` do Laravel. O webhook de cada conta fica em `/cobrancas/webhook/asaas/{conta}` e é validado com o token dessa conta. Cobrança, cancelamento, estorno e `cobrancas:sync` usam a conta em que a cobrança foi criada.
 
-Ao atualizar o pacote, rode de novo `php artisan vendor:publish --tag=cobrancas-migrations`
-e `php artisan migrate`: só as migrações novas são publicadas (a coluna `account` veio assim).
+## Atualizando
+
+Depois de `composer update`, rode de novo `php artisan vendor:publish --tag=cobrancas-migrations` e `php artisan migrate`. Só as migrações novas são publicadas.
+
+## Limitações conhecidas
+
+- O único gateway por enquanto é o Asaas. Não há assinatura recorrente, Pix Automático nem régua de cobrança.
+- O estorno é sempre integral. Estorno de Pix ou boleto pode ficar pendente, e a cobrança só vira "Estornada" quando o Asaas conclui. No sandbox, a conclusão é feita por `POST /v3/sandbox/payment/{id}/refund/confirm`.
+- Não existe "reenviar cobrança": a API v3 do Asaas não tem esse endpoint. O painel mostra o link de pagamento, e o reenvio é feito pelo painel do Asaas.
+- O bloqueio cautelar do Pix (MED) ainda não é tratado.
 
 ## Desenvolvimento
 
+Este é o monorepo dos dois pacotes (`packages/core` e `packages/filament`). A cada push na `main` e a cada tag, o CI copia cada pasta para o repositório próprio do pacote ([cobrancas-core](https://github.com/PauloCoura-Dev/cobrancas-core) e [cobrancas-filament](https://github.com/PauloCoura-Dev/cobrancas-filament)), que são os repositórios lidos pelo Packagist. Issues e pull requests ficam aqui.
+
 ```bash
-composer install && vendor/bin/pest
+composer install
+vendor/bin/pest
 ```
 
-## Limitações do MVP
-- Só Asaas. Sem assinaturas, Pix Automático nem régua (Pro).
-- Fixtures em `tests/Fixtures/asaas`: parte capturada do sandbox (ver `tests/Fixtures/asaas/README.md`); `customer`, `pix_qrcode`, `PAYMENT_OVERDUE` e `PAYMENT_REFUNDED` ainda são escritas à mão.
-- O evento `PixBlocked` (MED 2.0) não está implementado: o Asaas não tem mapeamento confirmado.
-- “Reenviar link” virou “Abrir link de pagamento”: a API v3 do Asaas não tem endpoint para reenviar a notificação de uma cobrança (conferido no índice de docs.asaas.com em 11/12/2026). O reenvio é feito pelo painel do Asaas.
-- Estorno é sempre integral. Estorno Pix ou boleto pode ficar pendente: a cobrança só vira Estornada quando o Asaas conclui (`PAYMENT_REFUNDED` ou `cobrancas:sync`). No sandbox, o estorno pendente é concluído por `POST /v3/sandbox/payment/{id}/refund/confirm`.
-- A matriz do CI (PHP 8.3/8.4 × Laravel 12/13 × Filament 4/5) não foi executada; local só Laravel 13 + Filament 5.
+O CI roda os testes em PHP 8.3 e 8.4, Laravel 12 e 13 e Filament 4 e 5. As fixtures do Asaas ficam em `tests/Fixtures/asaas`. A maioria foi capturada do sandbox; as escritas à mão estão listadas no [README das fixtures](tests/Fixtures/asaas/README.md).
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).
