@@ -47,6 +47,8 @@ class CustomerResource extends Resource
                 TextColumn::make('name')->label(__($m.'name'))->searchable()->sortable(),
                 TextColumn::make('email')->label(__($m.'email'))->searchable(),
                 TextColumn::make('driver')->label(__($m.'driver'))->badge()->color('gray'),
+                TextColumn::make('account')->label(__($m.'account'))->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('charges_count')->counts('charges')->label(__('cobrancas-filament::messages.charges')),
                 TextColumn::make('created_at')->label(__($m.'created_at'))->dateTime('d/m/Y')->sortable(),
             ])

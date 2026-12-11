@@ -25,6 +25,7 @@ return [
         'document' => 'CPF/CNPJ',
         'email' => 'E-mail',
         'driver' => 'Gateway',
+        'account' => 'Conta',
         'event_type' => 'Evento',
         'attempts' => 'Tentativas',
         'error' => 'Erro',

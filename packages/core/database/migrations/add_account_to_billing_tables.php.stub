@@ -1,0 +1,32 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    private function p(string $table): string
+    {
+        return config('cobrancas.table_prefix', 'billing_').$table;
+    }
+
+    public function up(): void
+    {
+        foreach (['customers', 'charges', 'webhook_calls'] as $table) {
+            Schema::table($this->p($table), function (Blueprint $t) {
+                $t->string('account')->nullable()->after('driver')->index();
+            });
+        }
+    }
+
+    public function down(): void
+    {
+        foreach (['customers', 'charges', 'webhook_calls'] as $table) {
+            Schema::table($this->p($table), function (Blueprint $t) {
+                $t->dropIndex(['account']);
+                $t->dropColumn('account');
+            });
+        }
+    }
+};

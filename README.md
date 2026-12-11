@@ -34,6 +34,53 @@ Rode `cobrancas:sync` agendado (ex.: de hora em hora) como rede de segurança.
 
 Painel: `->plugin(\Cobrancas\Filament\CobrancasPlugin::make())`. As telas não trazem policies: proteja-as com as do seu app.
 
+## Várias contas (SaaS multiempresa)
+
+Por padrão há uma conta Asaas por app, vinda do `.env`. Quando cada cliente do seu SaaS
+cobra na própria conta, diga a conta no model:
+
+```php
+class Aluno extends Model
+{
+    use Billable;
+
+    public function billingAccount(): ?string
+    {
+        return (string) $this->empresa_id;
+    }
+}
+```
+
+As credenciais de cada conta vêm de um `CredentialsResolver`. O padrão lê
+`cobrancas.accounts.{conta}.asaas` no config; para guardar no banco, implemente a interface:
+
+```php
+use Cobrancas\Core\Contracts\CredentialsResolver;
+
+class EmpresaCredentials implements CredentialsResolver
+{
+    public function resolve(string $driver, ?string $account = null): array
+    {
+        if ($account === null) {
+            return []; // conta única do .env
+        }
+        $empresa = Empresa::findOrFail($account);
+
+        return ['api_key' => $empresa->asaas_api_key, 'webhook_token' => $empresa->asaas_webhook_token];
+    }
+}
+
+// AppServiceProvider::register()
+$this->app->bind(CredentialsResolver::class, EmpresaCredentials::class);
+```
+
+Guarde essas chaves com o cast `encrypted` do Laravel. O webhook de cada conta fica em
+`/cobrancas/webhook/asaas/{conta}`, validado com o token dessa conta. Cobrança, cancelamento,
+estorno e `cobrancas:sync` usam a conta em que a cobrança foi criada.
+
+Quem já publicou as migrações deve publicar de novo (`--tag=cobrancas-migrations`) para
+receber a nova, que adiciona a coluna `account`.
+
 ## Desenvolvimento
 
 ```bash

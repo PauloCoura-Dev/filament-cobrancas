@@ -71,7 +71,9 @@ class ChargeBuilder
         $driver = $this->driver ?? config('cobrancas.default');
         $customer = $this->billable->billingCustomer($driver);
 
-        $data = app(GatewayManager::class)->driver($driver)->createCharge(new ChargeRequest(
+        $account = $customer->account;
+
+        $data = app(GatewayManager::class)->forAccount($account, $driver)->createCharge(new ChargeRequest(
             gatewayCustomerId: $customer->gateway_id,
             amountCents: $this->amountCents,
             method: $method,
@@ -82,6 +84,7 @@ class ChargeBuilder
 
         $charge = $customer->charges()->create([
             'driver' => $driver,
+            'account' => $account,
             'gateway_id' => $data->gatewayId,
             'method' => $data->method,
             'status' => $data->status,
@@ -101,6 +104,7 @@ class ChargeBuilder
         WebhookCall::query()
             ->where('driver', $driver)
             ->where('charge_gateway_id', $charge->gateway_id)
+            ->when($account === null, fn ($q) => $q->whereNull('account'), fn ($q) => $q->where('account', $account))
             ->where('status', 'ignored')
             ->orderBy('id')
             ->each(fn (WebhookCall $call) => $call->process());

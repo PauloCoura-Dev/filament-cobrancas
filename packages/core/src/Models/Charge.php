@@ -2,6 +2,7 @@
 
 namespace Cobrancas\Core\Models;
 
+use Cobrancas\Core\Contracts\Gateway;
 use Cobrancas\Core\Enums\BillingMethod;
 use Cobrancas\Core\Enums\ChargeStatus;
 use Cobrancas\Core\Events\ChargeCanceled;
@@ -89,16 +90,22 @@ class Charge extends Model
         return $changed;
     }
 
+    /** O driver desta cobrança, com as credenciais da conta em que ela foi criada. */
+    public function gateway(): Gateway
+    {
+        return app(GatewayManager::class)->forAccount($this->account, $this->driver);
+    }
+
     public function cancel(): bool
     {
-        app(GatewayManager::class)->driver($this->driver)->cancelCharge($this->gateway_id);
+        $this->gateway()->cancelCharge($this->gateway_id);
 
         return $this->transitionTo(ChargeStatus::Canceled);
     }
 
     public function refund(): bool
     {
-        app(GatewayManager::class)->driver($this->driver)->refund($this->gateway_id);
+        $this->gateway()->refund($this->gateway_id);
 
         return $this->transitionTo(ChargeStatus::Refunded);
     }
@@ -106,7 +113,7 @@ class Charge extends Model
     /** Consulta o gateway e corrige o status (rede de segurança para webhook perdido). */
     public function syncFromGateway(): bool
     {
-        $data = app(GatewayManager::class)->driver($this->driver)->fetchCharge($this->gateway_id);
+        $data = $this->gateway()->fetchCharge($this->gateway_id);
 
         return $this->transitionTo($data->status);
     }

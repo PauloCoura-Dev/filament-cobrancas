@@ -87,6 +87,8 @@ class ChargeResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')->label(__($m.'fields.created_at'))->dateTime('d/m/Y H:i')->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('account')->label(__($m.'fields.account'))->placeholder('—')->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('status')->label(__($m.'fields.status'))->multiple()

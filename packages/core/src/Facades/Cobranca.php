@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Facade;
 
 /**
  * @method static Gateway driver(?string $driver = null)
+ * @method static Gateway forAccount(?string $account, ?string $driver = null)
  *
  * @mixin GatewayManager
  */

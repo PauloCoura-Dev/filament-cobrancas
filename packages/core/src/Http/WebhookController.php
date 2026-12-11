@@ -2,6 +2,7 @@
 
 namespace Cobrancas\Core\Http;
 
+use Cobrancas\Core\Exceptions\UnknownAccountException;
 use Cobrancas\Core\GatewayManager;
 use Cobrancas\Core\Jobs\ProcessWebhookCall;
 use Cobrancas\Core\Models\WebhookCall;
@@ -11,11 +12,15 @@ use Illuminate\Http\Request;
 
 class WebhookController
 {
-    public function __invoke(Request $request, GatewayManager $gateways, string $driver): JsonResponse
+    public function __invoke(Request $request, GatewayManager $gateways, string $driver, ?string $account = null): JsonResponse
     {
         abort_unless(array_key_exists($driver, config('cobrancas.drivers', [])), 404);
 
-        $gateway = $gateways->driver($driver);
+        try {
+            $gateway = $gateways->forAccount($account, $driver);
+        } catch (UnknownAccountException) {
+            abort(404);
+        }
 
         if (! $gateway->verifyWebhook($request)) {
             return response()->json(['error' => 'unauthorized'], 401);
@@ -32,6 +37,7 @@ class WebhookController
         try {
             $call = WebhookCall::create([
                 'driver' => $driver,
+                'account' => $account,
                 'event_id' => $event->id,
                 'event_type' => $event->type,
                 'charge_gateway_id' => $event->chargeGatewayId,

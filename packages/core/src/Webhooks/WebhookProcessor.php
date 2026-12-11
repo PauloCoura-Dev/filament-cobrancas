@@ -16,10 +16,14 @@ class WebhookProcessor
         $call->increment('attempts');
 
         try {
-            $event = $this->gateways->driver($call->driver)->parseWebhook($call->payload);
+            $event = $this->gateways->forAccount($call->account, $call->driver)->parseWebhook($call->payload);
 
             $charge = $event->chargeGatewayId
-                ? Charge::query()->where('driver', $call->driver)->where('gateway_id', $event->chargeGatewayId)->first()
+                ? Charge::query()
+                    ->where('driver', $call->driver)
+                    ->where('gateway_id', $event->chargeGatewayId)
+                    ->when($call->account === null, fn ($q) => $q->whereNull('account'), fn ($q) => $q->where('account', $call->account))
+                    ->first()
                 : null;
 
             if (! $charge || ! $event->status) {

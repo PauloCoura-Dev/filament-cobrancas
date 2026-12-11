@@ -38,6 +38,11 @@ class Customer extends Model
         return $this;
     }
 
+    public function billingAccount(): ?string
+    {
+        return $this->account;
+    }
+
     public function charge(int $amountCents): ChargeBuilder
     {
         return (new ChargeBuilder($this, $amountCents))->driver($this->driver);

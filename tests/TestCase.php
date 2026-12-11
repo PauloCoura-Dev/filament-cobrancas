@@ -26,6 +26,7 @@ abstract class TestCase extends Orchestra
         $this->artisan('migrate', ['--database' => 'testing'])->run();
         \Illuminate\Support\Facades\Schema::table('users', fn ($t) => $t->string('document')->nullable());
         (require __DIR__.'/../packages/core/database/migrations/create_billing_tables.php.stub')->up();
+        (require __DIR__.'/../packages/core/database/migrations/add_account_to_billing_tables.php.stub')->up();
     }
 
     protected function fixture(string $name): array

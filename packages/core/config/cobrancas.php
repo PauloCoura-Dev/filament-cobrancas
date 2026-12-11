@@ -18,6 +18,14 @@ return [
         ],
     ],
 
+    // Contas extras (multiempresa), quando cada cliente do seu SaaS usa a própria conta.
+    // O que não for informado herda de 'drivers'. Para guardar no banco, implemente
+    // Cobrancas\Core\Contracts\CredentialsResolver e faça o bind no container.
+    // Webhook de cada conta: /cobrancas/webhook/{driver}/{conta}
+    'accounts' => [
+        // 'loja-centro' => ['asaas' => ['api_key' => env('ASAAS_KEY_CENTRO'), 'webhook_token' => env('ASAAS_TOKEN_CENTRO')]],
+    ],
+
     'webhook' => [
         'path' => 'cobrancas/webhook',
         'middleware' => ['throttle:120,1'],

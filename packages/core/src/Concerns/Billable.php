@@ -34,17 +34,30 @@ trait Billable
         return $this->email ?? null;
     }
 
-    /** Cria no gateway (uma vez só) e devolve o cliente. */
+    /**
+     * Conta do gateway (multiempresa). null = conta única do app. Sobrescreva para,
+     * por exemplo, devolver o id da empresa: return (string) $this->empresa_id;
+     */
+    public function billingAccount(): ?string
+    {
+        return null;
+    }
+
+    /** Cria no gateway (uma vez só por driver e conta) e devolve o cliente. */
     public function billingCustomer(?string $driver = null): Customer
     {
         $driver ??= config('cobrancas.default');
 
-        $existing = $this->billingCustomers()->where('driver', $driver)->first();
+        $account = $this->billingAccount();
+
+        $existing = $this->billingCustomers()->where('driver', $driver)
+            ->when($account === null, fn ($q) => $q->whereNull('account'), fn ($q) => $q->where('account', $account))
+            ->first();
         if ($existing) {
             return $existing;
         }
 
-        $gatewayId = app(GatewayManager::class)->driver($driver)->createCustomer(new CustomerData(
+        $gatewayId = app(GatewayManager::class)->forAccount($account, $driver)->createCustomer(new CustomerData(
             name: $this->billingName(),
             document: $this->billingDocument(),
             email: $this->billingEmail(),
@@ -53,6 +66,7 @@ trait Billable
 
         return $this->billingCustomers()->create([
             'driver' => $driver,
+            'account' => $account,
             'gateway_id' => $gatewayId,
             'name' => $this->billingName(),
             'document' => $this->billingDocument(),
