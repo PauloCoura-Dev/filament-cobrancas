@@ -9,6 +9,7 @@ use Cobrancas\Core\Models\Charge;
 use Cobrancas\Filament\Resources\ChargeResource\Pages\ListCharges;
 use Cobrancas\Filament\Resources\ChargeResource\Pages\ViewCharge;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -121,10 +122,31 @@ class ChargeResource extends Resource
                     ->label(__($m.'actions.open_link'))->icon('heroicon-o-arrow-top-right-on-square')
                     ->url(fn (Charge $r) => $r->invoice_url ?: $r->boleto_url, shouldOpenInNewTab: true)
                     ->visible(fn (Charge $r) => filled($r->invoice_url ?: $r->boleto_url)),
+                Action::make('editCharge')
+                    ->label(__($m.'actions.edit'))->icon('heroicon-o-pencil-square')
+                    ->modalDescription(__($m.'actions.edit_help'))
+                    ->fillForm(fn (Charge $r) => [
+                        'amount' => $r->amount_cents / 100,
+                        'due_date' => $r->due_date?->toDateString(),
+                        'description' => $r->description,
+                    ])
+                    ->schema([
+                        TextInput::make('amount')->label(__($m.'fields.amount'))
+                            ->numeric()->minValue(0.01)->step(0.01)->prefix('R$')->required(),
+                        DatePicker::make('due_date')->label(__($m.'fields.due_date'))->minDate(today())->required(),
+                        TextInput::make('description')->label(__($m.'fields.description'))->maxLength(255),
+                    ])
+                    ->visible(fn (Charge $r) => $r->status->isOpen())
+                    ->authorize(fn (Charge $record) => Authorization::allows(Authorization::EDIT, $record))
+                    ->action(fn (Charge $r, array $data) => static::callGateway(fn () => $r->edit(
+                        amountCents: (int) round(((float) $data['amount']) * 100),
+                        dueDate: new \DateTimeImmutable($data['due_date']),
+                        description: filled($data['description'] ?? null) ? $data['description'] : null,
+                    ), 'updated')),
                 Action::make('cancelCharge')
                     ->label(__($m.'actions.cancel'))->icon('heroicon-o-x-circle')->color('danger')
                     ->requiresConfirmation()->modalDescription(__($m.'actions.cancel_confirm'))
-                    ->visible(fn (Charge $r) => in_array($r->status, [ChargeStatus::Pending, ChargeStatus::Overdue], true))
+                    ->visible(fn (Charge $r) => $r->status->isOpen())
                     ->authorize(fn (Charge $record) => Authorization::allows(Authorization::CANCEL, $record))
                     ->action(fn (Charge $r) => static::callGateway($r->cancel(...), 'canceled')),
                 Action::make('refundCharge')

@@ -30,6 +30,15 @@ class WebhookProcessor
                 $charge->recordRefundedCents($event->refundedCents);
             }
 
+            if ($charge && $event->detailsChanged) {
+                // Editada fora daqui: o payload traz valor e vencimento, mas não o Pix nem a
+                // linha digitável novos; refreshDetailsFromGateway busca tudo e aplica o status.
+                $charge->refreshDetailsFromGateway();
+                $call->update(['status' => 'processed', 'error' => null, 'processed_at' => now()]);
+
+                return;
+            }
+
             if (! $charge || (! $event->status && $event->refundedCents === null)) {
                 $call->update([
                     'status' => 'ignored',

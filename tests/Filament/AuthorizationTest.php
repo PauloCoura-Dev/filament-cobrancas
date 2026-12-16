@@ -54,6 +54,7 @@ describe('sem configuração', function () {
 
         livewire(ListCharges::class)
             ->assertCanSeeTableRecords([$pendente, $paga])
+            ->assertActionHidden(TestAction::make('editCharge')->table($pendente))
             ->assertActionHidden(TestAction::make('cancelCharge')->table($pendente))
             ->assertActionHidden(TestAction::make('refundCharge')->table($paga))
             ->assertActionVisible(CreateChargeAction::getDefaultName());
@@ -66,6 +67,7 @@ describe('sem configuração', function () {
         $pendente = cobranca(pagador(), 'pay_a', ChargeStatus::Pending);
 
         expect(Authorization::allows(Authorization::CANCEL, $pendente))->toBeFalse()
+            ->and(Authorization::allows(Authorization::EDIT, $pendente))->toBeFalse()
             ->and(Authorization::allows(Authorization::VIEW_ANY, model: Charge::class))->toBeTrue()
             ->and(Authorization::allows(Authorization::CREATE))->toBeTrue();
     });

@@ -14,5 +14,6 @@ final readonly class WebhookEvent
         public array $payload,
         public bool $reopens = false, // cobrança removida e restaurada no gateway
         public ?int $refundedCents = null, // total já estornado, quando o evento informa
+        public bool $detailsChanged = false, // valor, vencimento ou descrição mudaram no gateway
     ) {}
 }

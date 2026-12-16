@@ -3,7 +3,9 @@
 namespace Cobrancas\Core\Models;
 
 use Cobrancas\Core\Contracts\Gateway;
+use Cobrancas\Core\Data\ChargeData;
 use Cobrancas\Core\Data\ChargeFees;
+use Cobrancas\Core\Data\ChargeUpdate;
 use Cobrancas\Core\Enums\BillingMethod;
 use Cobrancas\Core\Enums\ChargeStatus;
 use Cobrancas\Core\Events\ChargeCanceled;
@@ -11,11 +13,14 @@ use Cobrancas\Core\Events\ChargeOverdue;
 use Cobrancas\Core\Events\ChargePaid;
 use Cobrancas\Core\Events\ChargePartiallyRefunded;
 use Cobrancas\Core\Events\ChargeRefunded;
+use Cobrancas\Core\Events\ChargeUpdated;
 use Cobrancas\Core\GatewayManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use LogicException;
 
 class Charge extends Model
 {
@@ -115,11 +120,6 @@ class Charge extends Model
     }
 
     /**
-     * Pede o estorno integral. Só marca Estornada se o gateway já concluiu; se ficou
-     * pendente, continua Paga até chegar PAYMENT_REFUNDED (ou o cobrancas:sync ver).
-     * Devolve true se o status mudou agora.
-     */
-    /**
      * Estorna a cobrança: tudo, ou só $amountCents (estorno parcial, aceito pelo Asaas em Pix).
      * Devolve true quando o gateway já concluiu o estorno; um estorno pendente se completa
      * depois, pelo webhook ou pelo cobrancas:sync.
@@ -179,6 +179,77 @@ class Charge extends Model
         }
 
         return $changed;
+    }
+
+    /**
+     * Altera uma cobrança em aberto no gateway e aqui. O que não for passado fica como está;
+     * $fees substitui multa, juros e desconto (passe new ChargeFees para tirar todos).
+     * Devolve true se algo mudou localmente.
+     */
+    public function edit(
+        ?int $amountCents = null,
+        ?DateTimeInterface $dueDate = null,
+        ?string $description = null,
+        ?ChargeFees $fees = null,
+    ): bool {
+        if (! $this->status->isOpen()) {
+            throw new LogicException('Só dá para editar cobrança pendente ou vencida.');
+        }
+        if ($amountCents !== null && $amountCents <= 0) {
+            throw new InvalidArgumentException('O valor da cobrança deve ser maior que zero.');
+        }
+
+        $fees ??= $this->fees();
+
+        $data = $this->gateway()->updateCharge($this->gateway_id, new ChargeUpdate(
+            amountCents: $amountCents ?? $this->amount_cents,
+            method: $this->method,
+            dueDate: $dueDate ?? $this->due_date,
+            description: $description ?? $this->description,
+            fees: $fees->isEmpty() ? null : $fees,
+        ));
+
+        $changed = $this->applyDetails($data, ['fees' => $fees->toArray()]);
+
+        return $this->transitionTo($data->status) || $changed;
+    }
+
+    /**
+     * Busca de novo valor, vencimento, descrição e dados de pagamento no gateway; usado quando
+     * chega PAYMENT_UPDATED (a cobrança foi editada fora daqui, no painel do Asaas por exemplo).
+     */
+    public function refreshDetailsFromGateway(): bool
+    {
+        $data = $this->gateway()->fetchCharge($this->gateway_id, withPaymentData: true);
+
+        $changed = $this->applyDetails($data);
+
+        return $this->transitionTo($data->status) || $changed;
+    }
+
+    /** Grava o que o gateway devolveu e avisa com ChargeUpdated as colunas que mudaram. */
+    private function applyDetails(ChargeData $data, array $extra = []): bool
+    {
+        $this->fill(array_filter([
+            'amount_cents' => $data->amountCents ?: null,
+            'due_date' => $data->dueDate,
+            'description' => $data->description,
+            'invoice_url' => $data->invoiceUrl,
+            'boleto_url' => $data->boletoUrl,
+            'boleto_line' => $data->boletoLine,
+            'pix_payload' => $data->pixPayload,
+            'pix_qr_code' => $data->pixQrCode,
+        ], fn ($v) => $v !== null) + $extra);
+
+        $changed = array_keys($this->getDirty());
+        if ($changed === []) {
+            return false;
+        }
+
+        $this->save();
+        ChargeUpdated::dispatch($this, $changed);
+
+        return true;
     }
 
     /** Cobrança removida e depois restaurada no gateway volta a ficar em aberto. */

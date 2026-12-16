@@ -21,5 +21,6 @@ final readonly class ChargeData
         public ?string $pixQrCode = null, // PNG em base64
         public array $raw = [],
         public ?int $refundedCents = null, // soma dos estornos concluídos; null se o gateway não informou
+        public ?string $description = null,
     ) {}
 }

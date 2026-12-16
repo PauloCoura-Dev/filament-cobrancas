@@ -7,4 +7,4 @@ Capturadas do sandbox em 2026-12-11 (ids de conta, transações e e-2-e anonimiz
 Derivadas de respostas reais (mesmo formato, status trocado): `payment_pix`, `payment_boleto`.
 
 Escritas à mão, **ainda não vistas no sandbox**: `customer`, `pix_qrcode`,
-`webhook_payment_overdue`.
+`webhook_payment_overdue`, `webhook_payment_updated` (o `payment` segue o formato de `payment_pix`).

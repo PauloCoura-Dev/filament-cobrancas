@@ -42,6 +42,8 @@ return [
     ],
 
     'actions' => [
+        'edit' => 'Editar',
+        'edit_help' => 'Muda a cobrança no gateway também. O Pix e a linha digitável são gerados de novo.',
         'create_charge' => 'Nova cobrança',
         'open_link' => 'Abrir link de pagamento',
         'cancel' => 'Cancelar cobrança',
@@ -53,6 +55,7 @@ return [
     ],
 
     'notifications' => [
+        'updated' => 'Cobrança alterada',
         'partially_refunded' => 'Estorno parcial solicitado',
         'created' => 'Cobrança criada',
         'canceled' => 'Cobrança cancelada',

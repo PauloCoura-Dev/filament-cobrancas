@@ -249,3 +249,40 @@ it('não aceita estornar mais do que falta devolver', function () {
 
     Http::assertNothingSent();
 });
+
+it('edita valor, vencimento e descrição de uma cobrança em aberto', function () {
+    app()->setLocale('pt_BR');
+    $due = today()->addDays(10)->toDateString();
+    Http::fake([
+        '*/pixQrCode' => Http::response(array_merge($this->fixture('pix_qrcode'), ['payload' => 'pix-novo'])),
+        '*/payments/*' => Http::response(array_merge($this->fixture('payment_pix'), [
+            'id' => 'pay_1', 'value' => 180, 'dueDate' => $due, 'description' => 'Mensalidade',
+        ])),
+    ]);
+    $ch = charge(customer());
+
+    livewire(ListCharges::class)
+        ->mountAction(TestAction::make('editCharge')->table($ch))
+        ->assertActionDataSet(['amount' => 150, 'description' => null]);
+
+    livewire(ListCharges::class)
+        ->callAction(TestAction::make('editCharge')->table($ch), ['amount' => '180.00', 'due_date' => $due, 'description' => 'Mensalidade'])
+        ->assertHasNoActionErrors()
+        ->assertNotified('Cobrança alterada');
+
+    expect($ch->fresh())
+        ->amount_cents->toBe(18000)
+        ->description->toBe('Mensalidade')
+        ->pix_payload->toBe('pix-novo');
+    Http::assertSent(fn ($r) => $r->method() === 'PUT' && $r['value'] == 180 && $r['dueDate'] === $due);
+});
+
+it('editar só aparece para cobrança em aberto', function () {
+    $c = customer();
+    $pending = charge($c, 'pay_1');
+    $paid = charge($c, 'pay_2', ChargeStatus::Paid);
+
+    livewire(ListCharges::class)
+        ->assertActionVisible(TestAction::make('editCharge')->table($pending))
+        ->assertActionHidden(TestAction::make('editCharge')->table($paid));
+});

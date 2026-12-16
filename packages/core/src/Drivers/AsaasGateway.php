@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Cobrancas\Core\Contracts\Gateway;
 use Cobrancas\Core\Data\ChargeData;
 use Cobrancas\Core\Data\ChargeFees;
+use Cobrancas\Core\Data\ChargeUpdate;
 use Cobrancas\Core\Data\ChargeRequest;
 use Cobrancas\Core\Data\CustomerData;
 use Cobrancas\Core\Data\WebhookEvent;
@@ -68,9 +69,32 @@ class AsaasGateway implements Gateway
         return $this->hydrate($this->send('post', "/payments/{$gatewayId}/refund", $body), withPaymentData: false);
     }
 
-    public function fetchCharge(string $gatewayId): ChargeData
+    public function fetchCharge(string $gatewayId, bool $withPaymentData = false): ChargeData
     {
-        return $this->hydrate($this->send('get', "/payments/{$gatewayId}"), withPaymentData: false);
+        return $this->hydrate($this->send('get', "/payments/{$gatewayId}"), $withPaymentData);
+    }
+
+    public function updateCharge(string $gatewayId, ChargeUpdate $update): ChargeData
+    {
+        // O PUT exige billingType, value e dueDate sempre. Multa, juros e desconto ausentes são
+        // mandados zerados, para que tirar um deles na edição também tire no Asaas.
+        $fees = $update->fees ?? new ChargeFees;
+        $payload = self::feesPayload($fees) + [
+            'fine' => ['value' => 0, 'type' => 'PERCENTAGE'],
+            'interest' => ['value' => 0, 'type' => 'PERCENTAGE'],
+            'discount' => ['value' => 0, 'dueDateLimitDays' => 0, 'type' => 'FIXED'],
+        ];
+
+        $payment = $this->send('put', "/payments/{$gatewayId}", array_filter([
+            'billingType' => $update->method === BillingMethod::Pix ? 'PIX' : 'BOLETO',
+            'value' => $update->amountCents / 100,
+            'dueDate' => $update->dueDate->format('Y-m-d'),
+            'description' => $update->description,
+            ...$payload,
+        ], fn ($v) => $v !== null));
+
+        // Valor e vencimento novos mudam o Pix e a linha digitável: busca de novo.
+        return $this->hydrate($payment, withPaymentData: true);
     }
 
     public function verifyWebhook(Request $request): bool
@@ -97,6 +121,8 @@ class AsaasGateway implements Gateway
             'PAYMENT_REFUNDED' => ChargeStatus::Refunded,
             'PAYMENT_DELETED' => ChargeStatus::Canceled,
             'PAYMENT_RESTORED' => self::mapStatus((string) ($payment['status'] ?? 'PENDING')),
+            // Valor ou vencimento alterados: o status pode voltar de vencida para pendente.
+            'PAYMENT_UPDATED' => self::mapStatus((string) ($payment['status'] ?? 'PENDING')),
             default => null,
         };
 
@@ -108,6 +134,7 @@ class AsaasGateway implements Gateway
             payload: $payload,
             reopens: $type === 'PAYMENT_RESTORED',
             refundedCents: in_array($type, ['PAYMENT_PARTIALLY_REFUNDED', 'PAYMENT_REFUNDED'], true) ? self::refundedCents($payment) : null,
+            detailsChanged: $type === 'PAYMENT_UPDATED',
         );
     }
 
@@ -196,6 +223,7 @@ class AsaasGateway implements Gateway
             pixQrCode: $pix['encodedImage'] ?? null,
             raw: $payment,
             refundedCents: self::refundedCents($payment),
+            description: $payment['description'] ?? null,
         );
     }
 

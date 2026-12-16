@@ -18,13 +18,15 @@ use Throwable;
  * Gate::define('cobrancas.<ability>') → padrão do pacote.
  *
  * Padrão sem nenhuma configuração: tudo liberado, menos as abilities sensíveis
- * (cancelar, estornar, configurações), que só ficam liberadas em ambiente local.
+ * (editar, cancelar, estornar, configurações), que só ficam liberadas em ambiente local.
  */
 class Authorization
 {
     public const VIEW_ANY = 'viewAny';
 
     public const CREATE = 'create';
+
+    public const EDIT = 'edit';
 
     public const CANCEL = 'cancel';
 
@@ -35,12 +37,13 @@ class Authorization
     public const SETTINGS = 'settings';
 
     /** Abilities negadas por padrão fora de ambiente local. */
-    public const SENSITIVE = [self::CANCEL, self::REFUND, self::SETTINGS];
+    public const SENSITIVE = [self::EDIT, self::CANCEL, self::REFUND, self::SETTINGS];
 
     /** Model e método de policy que respondem por cada ability. */
     private const POLICY_METHODS = [
         self::VIEW_ANY => [null, 'viewAny'],
         self::CREATE => [Charge::class, 'create'],
+        self::EDIT => [Charge::class, 'update'],
         self::CANCEL => [Charge::class, 'cancel'],
         self::REFUND => [Charge::class, 'refund'],
         self::REPROCESS_WEBHOOK => [WebhookCall::class, 'reprocess'],

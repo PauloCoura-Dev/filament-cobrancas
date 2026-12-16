@@ -59,12 +59,17 @@ $charge = $aluno->charge(9990)->due(now()->addDays(5))->boleto();
 $charge->boleto_line;  // linha digitável
 $charge->invoice_url;  // página de pagamento do Asaas
 
+// Só cobrança pendente ou vencida. O que não for passado fica como está.
+$charge->edit(amountCents: 12000, dueDate: now()->addDays(10), description: 'Mensalidade de dezembro');
+
 $charge->cancel();
 $charge->refund();     // estorno integral
 $charge->refund(5000); // estorno parcial de R$ 50,00 (Pix); a cobrança continua paga
 ```
 
 O cliente é criado no Asaas na primeira cobrança e reaproveitado nas seguintes.
+
+Ao editar, o Asaas gera de novo o Pix copia e cola, o QR Code e a linha digitável, e o pacote grava os novos. `edit()` também aceita `fees:` para trocar multa, juros e desconto; sem ele, os combinados na criação continuam valendo. Uma cobrança vencida com vencimento novo volta a ficar pendente.
 
 ### Multa, juros e desconto
 
@@ -99,12 +104,13 @@ Event::listen(function (ChargePaid $event) {
 });
 ```
 
-Eventos: `ChargePaid`, `ChargeOverdue`, `ChargeRefunded`, `ChargePartiallyRefunded` (com o total já devolvido em `$event->refundedCents`) e `ChargeCanceled`.
+Eventos: `ChargePaid`, `ChargeOverdue`, `ChargeRefunded`, `ChargePartiallyRefunded` (com o total já devolvido em `$event->refundedCents`), `ChargeCanceled` e `ChargeUpdated` (com as colunas alteradas em `$event->changed`).
 
 Como o webhook é tratado:
 
 - Cada chamada é gravada como chegou em `billing_webhook_calls`, com índice único por evento, antes de ser processada. Um evento repetido não é processado duas vezes, e um evento atrasado nunca desfaz um pagamento.
 - Requisição sem o token certo recebe 401.
+- Cobrança editada no painel do Asaas (`PAYMENT_UPDATED`) é buscada de novo, com o Pix e a linha digitável novos.
 - Por padrão o processamento vai para a fila (`COBRANCAS_WEBHOOK_QUEUE=true`), então rode um worker.
 - Agende o `cobrancas:sync`: ele confere no Asaas as cobranças em aberto e cobre um webhook que se perca.
 
@@ -122,7 +128,7 @@ Schedule::command('cobrancas:sync')->hourly();
 
 O plugin traz:
 
-- **Cobranças:** filtros, link de pagamento, cancelamento e estorno. O detalhe mostra o QR Code do Pix e se atualiza sozinho enquanto a cobrança está em aberto: quando o webhook chega, o status muda na tela sem recarregar.
+- **Cobranças:** filtros, link de pagamento, edição de valor, vencimento e descrição, cancelamento e estorno. O detalhe mostra o QR Code do Pix e se atualiza sozinho enquanto a cobrança está em aberto: quando o webhook chega, o status muda na tela sem recarregar.
 - **Clientes:** com a ação "Nova cobrança".
 - **Webhooks recebidos:** com reprocessamento.
 - **Configurações:** mostra a chave mascarada e testa a conexão.
@@ -146,6 +152,7 @@ Cada tela e ação do plugin pergunta por uma *ability*:
 |---|---|
 | `viewAny` | Ver as telas de cobranças, clientes e webhooks |
 | `create` | A ação "Nova cobrança" |
+| `edit` | Editar uma cobrança em aberto (método `update` na policy) |
 | `cancel` | Cancelar uma cobrança |
 | `refund` | Estornar uma cobrança |
 | `reprocessWebhook` | Reprocessar um webhook |
@@ -162,10 +169,10 @@ O jeito mais simples de decidir é no próprio plugin:
 
 A resposta é procurada nesta ordem, e a primeira que existir vale:
 
-1. **Policy do model:** um método `viewAny`, `create`, `cancel` ou `refund` numa policy de `Charge`, ou `reprocess` numa policy de `WebhookCall`.
+1. **Policy do model:** um método `viewAny`, `create`, `update`, `cancel` ou `refund` numa policy de `Charge`, ou `reprocess` numa policy de `WebhookCall`.
 2. **`->authorize()` do plugin.**
 3. **`Gate::define('cobrancas.refund', ...)`** e equivalentes.
-4. **Padrão do pacote:** tudo liberado, **menos `cancel`, `refund` e `settings`, que ficam bloqueadas fora do ambiente `local`**. Quem esquecer de configurar não deixa o estorno aberto para qualquer usuário do painel.
+4. **Padrão do pacote:** tudo liberado, **menos `edit`, `cancel`, `refund` e `settings`, que ficam bloqueadas fora do ambiente `local`**. Quem esquecer de configurar não deixa o estorno aberto para qualquer usuário do painel.
 
 ## Várias contas (SaaS multiempresa)
 
@@ -214,8 +221,8 @@ Depois de `composer update`, rode de novo `php artisan vendor:publish --tag=cobr
 ### Da 0.1 para a 0.2
 
 - Rode `php artisan vendor:publish --tag=cobrancas-migrations` e `php artisan migrate`: a 0.2 traz duas migrações novas (as colunas `fees` e `refunded_cents` em `billing_charges`).
-- Quem implementou um driver próprio: `Gateway::refund()` ganhou o parâmetro `?int $amountCents = null`.
-- As ações de cancelar e estornar e a página de configurações passam a exigir autorização fora do ambiente `local`. Configure o `->authorize()` do plugin, uma policy ou o Gate, como explicado em [Controle de acesso](#controle-de-acesso).
+- Quem implementou um driver próprio: `Gateway::refund()` ganhou o parâmetro `?int $amountCents = null`, `Gateway::fetchCharge()` ganhou `bool $withPaymentData = false`, e há um método novo, `updateCharge(string $gatewayId, ChargeUpdate $update): ChargeData`.
+- As ações de editar, cancelar e estornar e a página de configurações passam a exigir autorização fora do ambiente `local`. Configure o `->authorize()` do plugin, uma policy ou o Gate, como explicado em [Controle de acesso](#controle-de-acesso).
 
 O que mudou em cada versão está no [CHANGELOG](CHANGELOG.md).
 

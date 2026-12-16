@@ -42,6 +42,8 @@ return [
     ],
 
     'actions' => [
+        'edit' => 'Edit',
+        'edit_help' => 'Also changes the charge at the gateway. The Pix code and boleto line are generated again.',
         'create_charge' => 'New charge',
         'open_link' => 'Open payment link',
         'cancel' => 'Cancel charge',
@@ -53,6 +55,7 @@ return [
     ],
 
     'notifications' => [
+        'updated' => 'Charge updated',
         'partially_refunded' => 'Partial refund requested',
         'created' => 'Charge created',
         'canceled' => 'Charge canceled',
