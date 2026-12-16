@@ -6,6 +6,7 @@ use Cobrancas\Core\Models\WebhookCall;
 use Cobrancas\Filament\Resources\WebhookCallResource\Pages\ListWebhookCalls;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use Cobrancas\Filament\Support\Authorization;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -18,6 +19,11 @@ class WebhookCallResource extends Resource
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-bolt';
 
     protected static ?int $navigationSort = 3;
+
+    public static function canViewAny(): bool
+    {
+        return Authorization::allows(Authorization::VIEW_ANY, model: static::getModel());
+    }
 
     public static function getNavigationGroup(): ?string
     {
@@ -63,6 +69,7 @@ class WebhookCallResource extends Resource
             ])
             ->recordActions([
                 Action::make('reprocess')
+                    ->authorize(fn (WebhookCall $record) => Authorization::allows(Authorization::REPROCESS_WEBHOOK, $record))
                     ->label(__($m.'actions.reprocess'))->icon('heroicon-o-arrow-path')
                     ->action(function (WebhookCall $record) use ($m) {
                         try {

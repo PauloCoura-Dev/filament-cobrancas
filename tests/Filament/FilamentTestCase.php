@@ -5,6 +5,8 @@ namespace Cobrancas\Tests\Filament;
 use BladeUI\Heroicons\BladeHeroiconsServiceProvider;
 use BladeUI\Icons\BladeIconsServiceProvider;
 use Cobrancas\Filament\CobrancasFilamentServiceProvider;
+use Cobrancas\Filament\CobrancasPlugin;
+use Filament\Facades\Filament;
 use Cobrancas\Tests\TestCase;
 use Filament\Actions\ActionsServiceProvider;
 use Filament\FilamentServiceProvider;
@@ -45,5 +47,13 @@ abstract class FilamentTestCase extends TestCase
         parent::setUp();
 
         $this->actingAs(AdminUser::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'x']));
+
+        // As suítes do painel testam as telas com acesso liberado; o controle de acesso tem testes próprios.
+        $this->plugin()->authorize(fn () => true);
+    }
+
+    protected function plugin(): CobrancasPlugin
+    {
+        return Filament::getPanel('admin')->getPlugin('cobrancas');
     }
 }

@@ -115,7 +115,36 @@ use Cobrancas\Filament\Actions\CreateChargeAction;
 ->recordActions([CreateChargeAction::make()])
 ```
 
-As telas não trazem policies: proteja-as com as do seu app. Os textos vêm em português e inglês.
+Os textos vêm em português e inglês.
+
+### Controle de acesso
+
+Cada tela e ação do plugin pergunta por uma *ability*:
+
+| Ability | O que libera |
+|---|---|
+| `viewAny` | Ver as telas de cobranças, clientes e webhooks |
+| `create` | A ação "Nova cobrança" |
+| `cancel` | Cancelar uma cobrança |
+| `refund` | Estornar uma cobrança |
+| `reprocessWebhook` | Reprocessar um webhook |
+| `settings` | A página de configurações |
+
+O jeito mais simples de decidir é no próprio plugin:
+
+```php
+->plugin(
+    CobrancasPlugin::make()
+        ->authorize(fn (string $ability, $user, $record = null) => $user->is_admin)
+)
+```
+
+A resposta é procurada nesta ordem, e a primeira que existir vale:
+
+1. **Policy do model:** um método `viewAny`, `create`, `cancel` ou `refund` numa policy de `Charge`, ou `reprocess` numa policy de `WebhookCall`.
+2. **`->authorize()` do plugin.**
+3. **`Gate::define('cobrancas.refund', ...)`** e equivalentes.
+4. **Padrão do pacote:** tudo liberado, **menos `cancel`, `refund` e `settings`, que ficam bloqueadas fora do ambiente `local`**. Quem esquecer de configurar não deixa o estorno aberto para qualquer usuário do painel.
 
 ## Várias contas (SaaS multiempresa)
 
@@ -160,6 +189,12 @@ Guarde essas chaves com o cast `encrypted` do Laravel. O webhook de cada conta f
 ## Atualizando
 
 Depois de `composer update`, rode de novo `php artisan vendor:publish --tag=cobrancas-migrations` e `php artisan migrate`. Só as migrações novas são publicadas.
+
+### Da 0.1 para a 0.2
+
+- As ações de cancelar e estornar e a página de configurações passam a exigir autorização fora do ambiente `local`. Configure o `->authorize()` do plugin, uma policy ou o Gate, como explicado em [Controle de acesso](#controle-de-acesso).
+
+O que mudou em cada versão está no [CHANGELOG](CHANGELOG.md).
 
 ## Limitações conhecidas
 

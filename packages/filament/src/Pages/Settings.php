@@ -3,6 +3,7 @@
 namespace Cobrancas\Filament\Pages;
 
 use Cobrancas\Core\GatewayManager;
+use Cobrancas\Filament\Support\Authorization;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -16,6 +17,11 @@ class Settings extends Page
     protected static ?string $slug = 'cobrancas-configuracoes';
 
     protected string $view = 'cobrancas-filament::pages.settings';
+
+    public static function canAccess(): bool
+    {
+        return Authorization::allows(Authorization::SETTINGS);
+    }
 
     public static function getNavigationGroup(): ?string
     {

@@ -5,6 +5,7 @@ namespace Cobrancas\Filament\Actions;
 use Cobrancas\Core\Enums\BillingMethod;
 use Cobrancas\Core\Exceptions\GatewayException;
 use Cobrancas\Core\Models\Customer;
+use Cobrancas\Filament\Support\Authorization;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -41,6 +42,7 @@ class CreateChargeAction extends Action
             ->label(__('cobrancas-filament::messages.actions.create_charge'))
             ->icon('heroicon-o-banknotes')
             ->modalWidth('lg')
+            ->authorize(fn (?Model $record) => Authorization::allows(Authorization::CREATE, $record))
             ->schema(fn (): array => array_values(array_filter([
                 $this->askCustomer
                     ? Select::make('customer_id')

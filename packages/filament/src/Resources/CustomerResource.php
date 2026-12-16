@@ -5,6 +5,7 @@ namespace Cobrancas\Filament\Resources;
 use Cobrancas\Core\Models\Customer;
 use Cobrancas\Filament\Actions\CreateChargeAction;
 use Cobrancas\Filament\Resources\CustomerResource\Pages\ListCustomers;
+use Cobrancas\Filament\Support\Authorization;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -16,6 +17,11 @@ class CustomerResource extends Resource
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-users';
 
     protected static ?int $navigationSort = 2;
+
+    public static function canViewAny(): bool
+    {
+        return Authorization::allows(Authorization::VIEW_ANY, model: static::getModel());
+    }
 
     public static function getNavigationGroup(): ?string
     {

@@ -12,6 +12,7 @@ use Filament\Actions\Action;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Cobrancas\Filament\Support\Authorization;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -27,6 +28,11 @@ class ChargeResource extends Resource
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
 
     protected static ?int $navigationSort = 1;
+
+    public static function canViewAny(): bool
+    {
+        return Authorization::allows(Authorization::VIEW_ANY, model: static::getModel());
+    }
 
     public static function getNavigationGroup(): ?string
     {
@@ -112,11 +118,13 @@ class ChargeResource extends Resource
                     ->label(__($m.'actions.cancel'))->icon('heroicon-o-x-circle')->color('danger')
                     ->requiresConfirmation()->modalDescription(__($m.'actions.cancel_confirm'))
                     ->visible(fn (Charge $r) => in_array($r->status, [ChargeStatus::Pending, ChargeStatus::Overdue], true))
+                    ->authorize(fn (Charge $record) => Authorization::allows(Authorization::CANCEL, $record))
                     ->action(fn (Charge $r) => static::callGateway($r->cancel(...), 'canceled')),
                 Action::make('refundCharge')
                     ->label(__($m.'actions.refund'))->icon('heroicon-o-arrow-uturn-left')->color('warning')
                     ->requiresConfirmation()->modalDescription(__($m.'actions.refund_confirm'))
                     ->visible(fn (Charge $r) => $r->status === ChargeStatus::Paid)
+                    ->authorize(fn (Charge $record) => Authorization::allows(Authorization::REFUND, $record))
                     ->action(fn (Charge $r) => static::callGateway($r->refund(...), 'refunded')),
             ]);
     }
