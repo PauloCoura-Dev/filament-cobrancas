@@ -187,3 +187,35 @@ it('mostra o status do webhook traduzido', function () {
 
     livewire(ListWebhookCalls::class)->assertSee('Processado');
 });
+
+it('cria cobrança com multa, juros e desconto pelo painel e mostra no detalhe', function () {
+    app()->setLocale('pt_BR');
+    Http::fake([
+        '*/identificationField' => Http::response($this->fixture('boleto_line')),
+        '*/payments' => Http::response($this->fixture('payment_boleto')),
+    ]);
+    $c = customer();
+
+    livewire(ListCharges::class)
+        ->callAction('createCharge', [
+            'customer_id' => $c->id, 'amount' => '150.00', 'method' => 'boleto', 'due_date' => today()->addDays(10)->toDateString(),
+            'fine_percent' => '2', 'interest_percent' => '1', 'discount' => '10.00', 'discount_days' => '5',
+        ])
+        ->assertHasNoActionErrors();
+
+    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/payments') && $r->method() === 'POST'
+        && $r['fine'] === ['value' => 2.0, 'type' => 'PERCENTAGE']
+        && $r['interest'] === ['value' => 1.0, 'type' => 'PERCENTAGE']
+        && $r['discount'] === ['value' => 10, 'dueDateLimitDays' => 5, 'type' => 'FIXED']);
+
+    livewire(ViewCharge::class, ['record' => Charge::first()->getKey()])
+        ->assertSee('Multa de 2% · Juros de 1% ao mês · Desconto de R$ 10,00 até 5 dias antes do vencimento');
+});
+
+it('o modal vem com multa e juros padrão do config', function () {
+    config(['cobrancas.fees.fine_percent' => 2, 'cobrancas.fees.interest_percent' => 1]);
+
+    livewire(ListCharges::class)
+        ->mountAction('createCharge')
+        ->assertActionDataSet(['fine_percent' => 2, 'interest_percent' => 1]);
+});

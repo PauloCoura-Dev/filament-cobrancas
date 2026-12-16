@@ -3,6 +3,7 @@
 namespace Cobrancas\Core\Models;
 
 use Cobrancas\Core\Contracts\Gateway;
+use Cobrancas\Core\Data\ChargeFees;
 use Cobrancas\Core\Enums\BillingMethod;
 use Cobrancas\Core\Enums\ChargeStatus;
 use Cobrancas\Core\Events\ChargeCanceled;
@@ -30,12 +31,19 @@ class Charge extends Model
             'paid_at' => 'datetime',
             'canceled_at' => 'datetime',
             'refunded_at' => 'datetime',
+            'fees' => 'array',
         ];
     }
 
     public function getTable(): string
     {
         return config('cobrancas.table_prefix', 'billing_').'charges';
+    }
+
+    /** Multa, juros e desconto combinados na criação. */
+    public function fees(): ChargeFees
+    {
+        return ChargeFees::fromArray($this->getAttribute('fees'));
     }
 
     public function customer(): BelongsTo

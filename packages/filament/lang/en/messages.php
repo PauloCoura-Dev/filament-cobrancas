@@ -31,6 +31,11 @@ return [
         'attempts' => 'Attempts',
         'error' => 'Error',
         'processed_at' => 'Processed at',
+        'fees' => 'Fine, interest and discount',
+        'fine_percent' => 'Fine',
+        'interest_percent' => 'Interest',
+        'discount' => 'Discount',
+        'discount_days' => 'Discount until (days before due date)',
     ],
 
     'actions' => [
@@ -71,5 +76,12 @@ return [
         'processed' => 'Processed',
         'ignored' => 'Ignored',
         'failed' => 'Failed',
+    ],
+
+    'fees' => [
+        'fine' => 'Fine of :value',
+        'interest' => 'Interest of :value per month',
+        'discount' => 'Discount of :value until the due date',
+        'discount_until' => 'Discount of :value until :days days before the due date',
     ],
 ];

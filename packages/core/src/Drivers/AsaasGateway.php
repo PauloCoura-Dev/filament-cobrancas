@@ -5,6 +5,7 @@ namespace Cobrancas\Core\Drivers;
 use Carbon\CarbonImmutable;
 use Cobrancas\Core\Contracts\Gateway;
 use Cobrancas\Core\Data\ChargeData;
+use Cobrancas\Core\Data\ChargeFees;
 use Cobrancas\Core\Data\ChargeRequest;
 use Cobrancas\Core\Data\CustomerData;
 use Cobrancas\Core\Data\WebhookEvent;
@@ -46,6 +47,7 @@ class AsaasGateway implements Gateway
             'dueDate' => $request->dueDate->format('Y-m-d'),
             'description' => $request->description,
             'externalReference' => $request->externalReference,
+            ...self::feesPayload($request->fees),
         ], fn ($v) => $v !== null));
 
         return $this->hydrate($payment, withPaymentData: true);
@@ -123,6 +125,31 @@ class AsaasGateway implements Gateway
             'REFUNDED' => ChargeStatus::Refunded,
             default => ChargeStatus::Pending, // PENDING, AWAITING_RISK_ANALYSIS
         };
+    }
+
+    /** Multa, juros e desconto no formato do POST /payments. */
+    private static function feesPayload(?ChargeFees $fees): array
+    {
+        if ($fees === null || $fees->isEmpty()) {
+            return [];
+        }
+
+        $payload = [];
+        if ($fees->hasFine()) {
+            $payload['fine'] = $fees->fineCents !== null
+                ? ['value' => $fees->fineCents / 100, 'type' => 'FIXED']
+                : ['value' => $fees->finePercent, 'type' => 'PERCENTAGE'];
+        }
+        if ($fees->hasInterest()) {
+            $payload['interest'] = ['value' => $fees->interestPercent, 'type' => 'PERCENTAGE'];
+        }
+        if ($fees->hasDiscount()) {
+            $payload['discount'] = $fees->discountCents !== null
+                ? ['value' => $fees->discountCents / 100, 'dueDateLimitDays' => $fees->discountDays, 'type' => 'FIXED']
+                : ['value' => $fees->discountPercent, 'dueDateLimitDays' => $fees->discountDays, 'type' => 'PERCENTAGE'];
+        }
+
+        return $payload;
     }
 
     private function hydrate(array $payment, bool $withPaymentData): ChargeData

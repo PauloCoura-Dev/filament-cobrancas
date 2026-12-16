@@ -26,6 +26,13 @@ return [
         // 'loja-centro' => ['asaas' => ['api_key' => env('ASAAS_KEY_CENTRO'), 'webhook_token' => env('ASAAS_TOKEN_CENTRO')]],
     ],
 
+    // Multa e juros aplicados a toda cobrança, salvo ->fine(), ->interest() ou ->withoutFees().
+    // Percentuais: multa em % (o CDC limita a 2% em relação de consumo) e juros em % ao mês.
+    'fees' => [
+        'fine_percent' => env('COBRANCAS_FINE_PERCENT'),
+        'interest_percent' => env('COBRANCAS_INTEREST_PERCENT'),
+    ],
+
     'webhook' => [
         'path' => 'cobrancas/webhook',
         'middleware' => ['throttle:120,1'],

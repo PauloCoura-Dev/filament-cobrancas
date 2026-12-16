@@ -29,6 +29,7 @@ class CobrancasServiceProvider extends ServiceProvider
             $this->publishes([
                 __DIR__.'/../database/migrations/create_billing_tables.php.stub' => $this->migrationTarget('create_billing_tables', 0),
                 __DIR__.'/../database/migrations/add_account_to_billing_tables.php.stub' => $this->migrationTarget('add_account_to_billing_tables', 1),
+                __DIR__.'/../database/migrations/add_fees_to_billing_charges.php.stub' => $this->migrationTarget('add_fees_to_billing_charges', 2),
             ], 'cobrancas-migrations');
             $this->publishes([__DIR__.'/../lang' => lang_path('vendor/cobrancas')], 'cobrancas-lang');
         }

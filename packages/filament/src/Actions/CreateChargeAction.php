@@ -10,6 +10,8 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
 
@@ -63,6 +65,26 @@ class CreateChargeAction extends Action
                     ->default(now()->addDays(3))->minDate(today())->required(),
                 TextInput::make('description')
                     ->label(__('cobrancas-filament::messages.fields.description'))->maxLength(255),
+                Section::make(__('cobrancas-filament::messages.fields.fees'))
+                    ->collapsible()->collapsed()->compact()
+                    ->schema([
+                        Grid::make(2)->schema([
+                            TextInput::make('fine_percent')
+                                ->label(__('cobrancas-filament::messages.fields.fine_percent'))
+                                ->numeric()->minValue(0)->step(0.01)->suffix('%')
+                                ->default(fn () => config('cobrancas.fees.fine_percent')),
+                            TextInput::make('interest_percent')
+                                ->label(__('cobrancas-filament::messages.fields.interest_percent'))
+                                ->numeric()->minValue(0)->step(0.01)->suffix('% a.m.')
+                                ->default(fn () => config('cobrancas.fees.interest_percent')),
+                            TextInput::make('discount')
+                                ->label(__('cobrancas-filament::messages.fields.discount'))
+                                ->numeric()->minValue(0)->step(0.01)->prefix('R$'),
+                            TextInput::make('discount_days')
+                                ->label(__('cobrancas-filament::messages.fields.discount_days'))
+                                ->numeric()->integer()->minValue(0)->default(0),
+                        ]),
+                    ]),
             ])))
             ->action(function (array $data, ?Model $record): void {
                 $target = $this->askCustomer ? Customer::query()->findOrFail($data['customer_id']) : $record;
@@ -72,6 +94,11 @@ class CreateChargeAction extends Action
                     $builder = $target->charge($cents)->due(new \DateTimeImmutable($data['due_date']));
                     if (! empty($data['description'])) {
                         $builder->description($data['description']);
+                    }
+                    $builder->fine((float) ($data['fine_percent'] ?? 0))
+                        ->interest((float) ($data['interest_percent'] ?? 0));
+                    if ((float) ($data['discount'] ?? 0) > 0) {
+                        $builder->discount((int) round(((float) $data['discount']) * 100), days: (int) ($data['discount_days'] ?? 0));
                     }
                     $builder->create(BillingMethod::from($data['method']));
                 } catch (GatewayException $e) {

@@ -14,5 +14,6 @@ final readonly class ChargeRequest
         public DateTimeInterface $dueDate,
         public ?string $description = null,
         public ?string $externalReference = null,
+        public ?ChargeFees $fees = null,
     ) {}
 }

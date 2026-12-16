@@ -69,6 +69,9 @@ class ChargeResource extends Resource
             TextEntry::make('due_date')->label(__($m.'due_date'))->date('d/m/Y'),
             TextEntry::make('paid_at')->label(__($m.'paid_at'))->dateTime('d/m/Y H:i')->placeholder('—'),
             TextEntry::make('description')->label(__($m.'description'))->placeholder('—'),
+            TextEntry::make('fees')->label(__($m.'fees'))
+                ->state(fn (Charge $r) => static::feesSummary($r))
+                ->visible(fn (Charge $r) => ! $r->fees()->isEmpty())->columnSpanFull(),
             ImageEntry::make('pix_qr_code')->label(__($m.'pix_qr_code'))
                 ->state(fn (Charge $r) => filled($r->pix_qr_code) ? 'data:image/png;base64,'.$r->pix_qr_code : null)
                 ->imageSize(200)->visible(fn (Charge $r) => filled($r->pix_qr_code) && $r->status->isOpen())->columnSpanFull(),
@@ -127,6 +130,31 @@ class ChargeResource extends Resource
                     ->authorize(fn (Charge $record) => Authorization::allows(Authorization::REFUND, $record))
                     ->action(fn (Charge $r) => static::callGateway($r->refund(...), 'refunded')),
             ]);
+    }
+
+    /** "Multa de 2% · Juros de 1% ao mês · Desconto de R$ 10,00 até 5 dias antes do vencimento" */
+    public static function feesSummary(Charge $charge): string
+    {
+        $f = $charge->fees();
+        $t = fn (string $key, array $replace = []) => __("cobrancas-filament::messages.fees.{$key}", $replace);
+        $pct = fn (float $v) => rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',').'%';
+        $brl = fn (int $cents) => 'R$ '.number_format($cents / 100, 2, ',', '.');
+
+        $parts = [];
+        if ($f->hasFine()) {
+            $parts[] = $t('fine', ['value' => $f->fineCents !== null ? $brl($f->fineCents) : $pct($f->finePercent)]);
+        }
+        if ($f->hasInterest()) {
+            $parts[] = $t('interest', ['value' => $pct($f->interestPercent)]);
+        }
+        if ($f->hasDiscount()) {
+            $value = $f->discountCents !== null ? $brl($f->discountCents) : $pct($f->discountPercent);
+            $parts[] = $f->discountDays > 0
+                ? $t('discount_until', ['value' => $value, 'days' => $f->discountDays])
+                : $t('discount', ['value' => $value]);
+        }
+
+        return implode(' · ', $parts);
     }
 
     protected static function callGateway(\Closure $call, string $successKey): void

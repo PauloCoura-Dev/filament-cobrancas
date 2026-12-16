@@ -31,6 +31,11 @@ return [
         'attempts' => 'Tentativas',
         'error' => 'Erro',
         'processed_at' => 'Processado em',
+        'fees' => 'Multa, juros e desconto',
+        'fine_percent' => 'Multa',
+        'interest_percent' => 'Juros',
+        'discount' => 'Desconto',
+        'discount_days' => 'Desconto até (dias antes do vencimento)',
     ],
 
     'actions' => [
@@ -71,5 +76,12 @@ return [
         'processed' => 'Processado',
         'ignored' => 'Ignorado',
         'failed' => 'Falhou',
+    ],
+
+    'fees' => [
+        'fine' => 'Multa de :value',
+        'interest' => 'Juros de :value ao mês',
+        'discount' => 'Desconto de :value até o vencimento',
+        'discount_until' => 'Desconto de :value até :days dias antes do vencimento',
     ],
 ];

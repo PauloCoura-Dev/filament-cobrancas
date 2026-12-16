@@ -65,6 +65,26 @@ $charge->refund();     // estorno integral
 
 O cliente é criado no Asaas na primeira cobrança e reaproveitado nas seguintes.
 
+### Multa, juros e desconto
+
+```php
+$aluno->charge(15000)
+    ->due(now()->addDays(10))
+    ->fine(2)                  // multa de 2% (ou ->fine(500, fixed: true) para R$ 5,00)
+    ->interest(1)              // juros de 1% ao mês
+    ->discount(1000, days: 5)  // R$ 10,00 de desconto até 5 dias antes do vencimento (ou ->discount(5, percent: true))
+    ->boleto();
+```
+
+Para aplicar multa e juros em toda cobrança, use o `.env`:
+
+```dotenv
+COBRANCAS_FINE_PERCENT=2      # o CDC limita a multa a 2% em relação de consumo
+COBRANCAS_INTEREST_PERCENT=1  # % ao mês
+```
+
+`->fine(0)` e `->interest(0)` tiram o padrão de uma cobrança, e `->withoutFees()` tira tudo. O modal "Nova cobrança" do painel traz esses campos já preenchidos com o padrão, e o detalhe da cobrança mostra o que foi combinado.
+
 ## Webhook
 
 1. No Asaas, em **Integrações → Webhooks**, cadastre a URL `https://seu-app.com/cobrancas/webhook/asaas`, o mesmo token do `ASAAS_WEBHOOK_TOKEN` e os eventos de cobrança.
@@ -192,6 +212,7 @@ Depois de `composer update`, rode de novo `php artisan vendor:publish --tag=cobr
 
 ### Da 0.1 para a 0.2
 
+- Rode `php artisan vendor:publish --tag=cobrancas-migrations` e `php artisan migrate`: a 0.2 traz uma migração nova (a coluna `fees` em `billing_charges`).
 - As ações de cancelar e estornar e a página de configurações passam a exigir autorização fora do ambiente `local`. Configure o `->authorize()` do plugin, uma policy ou o Gate, como explicado em [Controle de acesso](#controle-de-acesso).
 
 O que mudou em cada versão está no [CHANGELOG](CHANGELOG.md).

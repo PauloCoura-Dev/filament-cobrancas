@@ -1,0 +1,27 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    private function p(string $table): string
+    {
+        return config('cobrancas.table_prefix', 'billing_').$table;
+    }
+
+    public function up(): void
+    {
+        Schema::table($this->p('charges'), function (Blueprint $t) {
+            $t->json('fees')->nullable()->after('external_reference');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table($this->p('charges'), function (Blueprint $t) {
+            $t->dropColumn('fees');
+        });
+    }
+};

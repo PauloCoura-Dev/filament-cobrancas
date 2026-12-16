@@ -2,6 +2,7 @@
 
 namespace Cobrancas\Core\Charges;
 
+use Cobrancas\Core\Data\ChargeFees;
 use Cobrancas\Core\Data\ChargeRequest;
 use Cobrancas\Core\Enums\BillingMethod;
 use Cobrancas\Core\GatewayManager;
@@ -21,11 +22,54 @@ class ChargeBuilder
 
     private ?string $driver = null;
 
+    private ChargeFees $fees;
+
     public function __construct(private readonly Model $billable, private readonly int $amountCents)
     {
         if ($amountCents <= 0) {
             throw new InvalidArgumentException('O valor da cobrança deve ser positivo, em centavos.');
         }
+
+        $this->fees = ChargeFees::defaults();
+    }
+
+    /** Multa por atraso: percentual (2 = 2%) ou, com $fixed, em centavos. 0 tira a multa. */
+    public function fine(float|int $value, bool $fixed = false): static
+    {
+        $this->fees = $this->fees->with($fixed
+            ? ['fine_cents' => (int) $value, 'fine_percent' => null]
+            : ['fine_percent' => (float) $value, 'fine_cents' => null]);
+
+        return $this;
+    }
+
+    /** Juros de atraso, em % ao mês. 0 tira os juros. */
+    public function interest(float $percentPerMonth): static
+    {
+        $this->fees = $this->fees->with(['interest_percent' => $percentPerMonth]);
+
+        return $this;
+    }
+
+    /**
+     * Desconto para pagamento antecipado: em centavos ou, com $percent, percentual.
+     * $days: até quantos dias antes do vencimento vale (0 = até o vencimento).
+     */
+    public function discount(float|int $value, int $days = 0, bool $percent = false): static
+    {
+        $this->fees = $this->fees->with($percent
+            ? ['discount_percent' => (float) $value, 'discount_cents' => null, 'discount_days' => $days]
+            : ['discount_cents' => (int) $value, 'discount_percent' => null, 'discount_days' => $days]);
+
+        return $this;
+    }
+
+    /** Ignora também os padrões do config: sem multa, juros nem desconto. */
+    public function withoutFees(): static
+    {
+        $this->fees = new ChargeFees;
+
+        return $this;
     }
 
     public function due(DateTimeInterface $date): static
@@ -80,6 +124,7 @@ class ChargeBuilder
             dueDate: $this->due ?? now()->addDays(3),
             description: $this->description,
             externalReference: $this->reference,
+            fees: $this->fees->isEmpty() ? null : $this->fees,
         ));
 
         $charge = $customer->charges()->create([
@@ -92,6 +137,7 @@ class ChargeBuilder
             'due_date' => $data->dueDate,
             'description' => $this->description,
             'external_reference' => $this->reference,
+            'fees' => $this->fees->toArray(),
             'invoice_url' => $data->invoiceUrl,
             'boleto_url' => $data->boletoUrl,
             'boleto_line' => $data->boletoLine,

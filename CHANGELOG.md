@@ -9,6 +9,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). E
 ### Adicionado
 - Controle de acesso no plugin (#4): as abilities `viewAny`, `create`, `cancel`, `refund`, `reprocessWebhook` e `settings`, decididas pela policy do model, por `CobrancasPlugin::make()->authorize(...)` ou pelo Gate (`cobrancas.<ability>`).
 
+- Multa, juros e desconto na cobrança (#1): `->fine()`, `->interest()`, `->discount()` e `->withoutFees()` no `ChargeBuilder`, padrões `COBRANCAS_FINE_PERCENT` e `COBRANCAS_INTEREST_PERCENT`, campos no modal "Nova cobrança" e resumo no detalhe. Migração nova: coluna `fees` em `billing_charges`.
+
 ### Mudado
 - **Incompatível:** sem nenhuma configuração de acesso, cancelar, estornar e a página de configurações ficam bloqueados fora do ambiente `local` (#4).
 
