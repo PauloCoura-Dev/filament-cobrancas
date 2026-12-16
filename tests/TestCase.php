@@ -28,6 +28,7 @@ abstract class TestCase extends Orchestra
         (require __DIR__.'/../packages/core/database/migrations/create_billing_tables.php.stub')->up();
         (require __DIR__.'/../packages/core/database/migrations/add_account_to_billing_tables.php.stub')->up();
         (require __DIR__.'/../packages/core/database/migrations/add_fees_to_billing_charges.php.stub')->up();
+        (require __DIR__.'/../packages/core/database/migrations/add_refunded_cents_to_billing_charges.php.stub')->up();
     }
 
     protected function fixture(string $name): array

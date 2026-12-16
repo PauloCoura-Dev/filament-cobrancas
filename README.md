@@ -61,6 +61,7 @@ $charge->invoice_url;  // página de pagamento do Asaas
 
 $charge->cancel();
 $charge->refund();     // estorno integral
+$charge->refund(5000); // estorno parcial de R$ 50,00 (Pix); a cobrança continua paga
 ```
 
 O cliente é criado no Asaas na primeira cobrança e reaproveitado nas seguintes.
@@ -98,7 +99,7 @@ Event::listen(function (ChargePaid $event) {
 });
 ```
 
-Eventos: `ChargePaid`, `ChargeOverdue`, `ChargeRefunded` e `ChargeCanceled`.
+Eventos: `ChargePaid`, `ChargeOverdue`, `ChargeRefunded`, `ChargePartiallyRefunded` (com o total já devolvido em `$event->refundedCents`) e `ChargeCanceled`.
 
 Como o webhook é tratado:
 
@@ -212,7 +213,8 @@ Depois de `composer update`, rode de novo `php artisan vendor:publish --tag=cobr
 
 ### Da 0.1 para a 0.2
 
-- Rode `php artisan vendor:publish --tag=cobrancas-migrations` e `php artisan migrate`: a 0.2 traz uma migração nova (a coluna `fees` em `billing_charges`).
+- Rode `php artisan vendor:publish --tag=cobrancas-migrations` e `php artisan migrate`: a 0.2 traz duas migrações novas (as colunas `fees` e `refunded_cents` em `billing_charges`).
+- Quem implementou um driver próprio: `Gateway::refund()` ganhou o parâmetro `?int $amountCents = null`.
 - As ações de cancelar e estornar e a página de configurações passam a exigir autorização fora do ambiente `local`. Configure o `->authorize()` do plugin, uma policy ou o Gate, como explicado em [Controle de acesso](#controle-de-acesso).
 
 O que mudou em cada versão está no [CHANGELOG](CHANGELOG.md).
@@ -220,7 +222,7 @@ O que mudou em cada versão está no [CHANGELOG](CHANGELOG.md).
 ## Limitações conhecidas
 
 - O único gateway por enquanto é o Asaas. Não há assinatura recorrente, Pix Automático nem régua de cobrança.
-- O estorno é sempre integral. Estorno de Pix ou boleto pode ficar pendente, e a cobrança só vira "Estornada" quando o Asaas conclui. No sandbox, a conclusão é feita por `POST /v3/sandbox/payment/{id}/refund/confirm`.
+- Estorno parcial vale para Pix (é o que o Asaas aceita); a soma dos estornos não passa do valor da cobrança. Todo estorno pode ficar pendente no Asaas: o valor devolvido (`refunded_cents`) só é atualizado, e a cobrança só vira "Estornada", quando o Asaas conclui. No sandbox, a conclusão é feita por `POST /v3/sandbox/payment/{id}/refund/confirm`.
 - Não existe "reenviar cobrança": a API v3 do Asaas não tem esse endpoint. O painel mostra o link de pagamento, e o reenvio é feito pelo painel do Asaas.
 - O bloqueio cautelar do Pix (MED) ainda não é tratado.
 

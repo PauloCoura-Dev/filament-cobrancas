@@ -58,11 +58,14 @@ class AsaasGateway implements Gateway
         $this->send('delete', "/payments/{$gatewayId}");
     }
 
-    public function refund(string $gatewayId): ChargeData
+    public function refund(string $gatewayId, ?int $amountCents = null): ChargeData
     {
-        // Devolve a cobrança: o estorno Pix/boleto pode ficar pendente (REFUND_REQUESTED,
-        // REFUND_IN_PROGRESS) e só vira REFUNDED depois; aí chega PAYMENT_REFUNDED.
-        return $this->hydrate($this->send('post', "/payments/{$gatewayId}/refund"), withPaymentData: false);
+        // Sem valor, devolve tudo. Com valor, estorno parcial (o Asaas aceita vários, até o total).
+        // O estorno pode ficar pendente (REFUND_REQUESTED, REFUND_IN_PROGRESS) e só concluir
+        // depois; aí chegam PAYMENT_REFUNDED ou PAYMENT_PARTIALLY_REFUNDED.
+        $body = $amountCents === null ? [] : ['value' => $amountCents / 100];
+
+        return $this->hydrate($this->send('post', "/payments/{$gatewayId}/refund", $body), withPaymentData: false);
     }
 
     public function fetchCharge(string $gatewayId): ChargeData
@@ -85,8 +88,9 @@ class AsaasGateway implements Gateway
         $payment = $payload['payment'] ?? [];
 
         // Eventos em https://docs.asaas.com/docs/webhook-para-cobrancas. Os que não mudam o
-        // status (PAYMENT_REFUND_IN_PROGRESS, PAYMENT_REFUND_DENIED, PAYMENT_PARTIALLY_REFUNDED,
-        // visualizações...) são gravados e ficam como "ignored".
+        // status (PAYMENT_REFUND_IN_PROGRESS, PAYMENT_REFUND_DENIED,
+        // visualizações...) são gravados e ficam como "ignored". PAYMENT_PARTIALLY_REFUNDED não muda
+        // o status, mas atualiza o valor estornado (refundedCents).
         $status = match ($type) {
             'PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED' => ChargeStatus::Paid,
             'PAYMENT_OVERDUE' => ChargeStatus::Overdue,
@@ -103,6 +107,7 @@ class AsaasGateway implements Gateway
             status: $status,
             payload: $payload,
             reopens: $type === 'PAYMENT_RESTORED',
+            refundedCents: in_array($type, ['PAYMENT_PARTIALLY_REFUNDED', 'PAYMENT_REFUNDED'], true) ? self::refundedCents($payment) : null,
         );
     }
 
@@ -125,6 +130,18 @@ class AsaasGateway implements Gateway
             'REFUNDED' => ChargeStatus::Refunded,
             default => ChargeStatus::Pending, // PENDING, AWAITING_RISK_ANALYSIS
         };
+    }
+
+    /** Soma dos estornos concluídos (status DONE) da lista `refunds` do pagamento. */
+    private static function refundedCents(array $payment): ?int
+    {
+        if (! is_array($payment['refunds'] ?? null)) {
+            return null;
+        }
+
+        return (int) round(collect($payment['refunds'])
+            ->filter(fn ($r) => ($r['status'] ?? null) === 'DONE')
+            ->sum(fn ($r) => (float) ($r['value'] ?? 0)) * 100);
     }
 
     /** Multa, juros e desconto no formato do POST /payments. */
@@ -178,6 +195,7 @@ class AsaasGateway implements Gateway
             pixPayload: $pix['payload'] ?? null,
             pixQrCode: $pix['encodedImage'] ?? null,
             raw: $payment,
+            refundedCents: self::refundedCents($payment),
         );
     }
 

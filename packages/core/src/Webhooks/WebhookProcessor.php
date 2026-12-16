@@ -26,7 +26,11 @@ class WebhookProcessor
                     ->first()
                 : null;
 
-            if (! $charge || ! $event->status) {
+            if ($charge && $event->refundedCents !== null) {
+                $charge->recordRefundedCents($event->refundedCents);
+            }
+
+            if (! $charge || (! $event->status && $event->refundedCents === null)) {
                 $call->update([
                     'status' => 'ignored',
                     'error' => $charge ? null : 'Cobrança não encontrada localmente (ainda).',
@@ -36,7 +40,9 @@ class WebhookProcessor
                 return;
             }
 
-            $event->reopens ? $charge->reopen($event->status) : $charge->transitionTo($event->status);
+            if ($event->status) {
+                $event->reopens ? $charge->reopen($event->status) : $charge->transitionTo($event->status);
+            }
 
             $call->update(['status' => 'processed', 'error' => null, 'processed_at' => now()]);
         } catch (Throwable $e) {

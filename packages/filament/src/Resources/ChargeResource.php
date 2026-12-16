@@ -9,6 +9,7 @@ use Cobrancas\Core\Models\Charge;
 use Cobrancas\Filament\Resources\ChargeResource\Pages\ListCharges;
 use Cobrancas\Filament\Resources\ChargeResource\Pages\ViewCharge;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -69,6 +70,9 @@ class ChargeResource extends Resource
             TextEntry::make('due_date')->label(__($m.'due_date'))->date('d/m/Y'),
             TextEntry::make('paid_at')->label(__($m.'paid_at'))->dateTime('d/m/Y H:i')->placeholder('—'),
             TextEntry::make('description')->label(__($m.'description'))->placeholder('—'),
+            TextEntry::make('refunded_cents')->label(__($m.'refunded'))
+                ->state(fn (Charge $r) => static::brl((int) $r->refunded_cents))
+                ->visible(fn (Charge $r) => (int) $r->refunded_cents > 0),
             TextEntry::make('fees')->label(__($m.'fees'))
                 ->state(fn (Charge $r) => static::feesSummary($r))
                 ->visible(fn (Charge $r) => ! $r->fees()->isEmpty())->columnSpanFull(),
@@ -125,11 +129,26 @@ class ChargeResource extends Resource
                     ->action(fn (Charge $r) => static::callGateway($r->cancel(...), 'canceled')),
                 Action::make('refundCharge')
                     ->label(__($m.'actions.refund'))->icon('heroicon-o-arrow-uturn-left')->color('warning')
-                    ->requiresConfirmation()->modalDescription(__($m.'actions.refund_confirm'))
-                    ->visible(fn (Charge $r) => $r->status === ChargeStatus::Paid)
+                    ->modalDescription(__($m.'actions.refund_confirm'))
+                    ->schema(fn (Charge $r) => [
+                        TextInput::make('amount')
+                            ->label(__($m.'fields.refund_amount'))
+                            ->helperText(__($m.'fields.refund_amount_help', ['value' => static::brl($r->amount_cents - (int) $r->refunded_cents)]))
+                            ->numeric()->minValue(0.01)->maxValue(($r->amount_cents - (int) $r->refunded_cents) / 100)->step(0.01)->prefix('R$'),
+                    ])
+                    ->visible(fn (Charge $r) => $r->status === ChargeStatus::Paid && (int) $r->refunded_cents < $r->amount_cents)
                     ->authorize(fn (Charge $record) => Authorization::allows(Authorization::REFUND, $record))
-                    ->action(fn (Charge $r) => static::callGateway($r->refund(...), 'refunded')),
+                    ->action(function (Charge $r, array $data) {
+                        $cents = filled($data['amount'] ?? null) ? (int) round(((float) $data['amount']) * 100) : null;
+
+                        static::callGateway(fn () => $r->refund($cents), $cents === null ? 'refunded' : 'partially_refunded');
+                    }),
             ]);
+    }
+
+    public static function brl(int $cents): string
+    {
+        return 'R$ '.number_format($cents / 100, 2, ',', '.');
     }
 
     /** "Multa de 2% · Juros de 1% ao mês · Desconto de R$ 10,00 até 5 dias antes do vencimento" */
@@ -138,7 +157,7 @@ class ChargeResource extends Resource
         $f = $charge->fees();
         $t = fn (string $key, array $replace = []) => __("cobrancas-filament::messages.fees.{$key}", $replace);
         $pct = fn (float $v) => rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',').'%';
-        $brl = fn (int $cents) => 'R$ '.number_format($cents / 100, 2, ',', '.');
+        $brl = static::brl(...);
 
         $parts = [];
         if ($f->hasFine()) {

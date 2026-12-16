@@ -219,3 +219,33 @@ it('o modal vem com multa e juros padrão do config', function () {
         ->mountAction('createCharge')
         ->assertActionDataSet(['fine_percent' => 2, 'interest_percent' => 1]);
 });
+
+it('estorna parte do valor pelo painel e mostra o valor devolvido', function () {
+    app()->setLocale('pt_BR');
+    Http::fake(['*/refund' => Http::response(array_merge($this->fixture('payment_pix_refunded'), [
+        'id' => 'pay_2', 'status' => 'RECEIVED', 'refunds' => [['status' => 'DONE', 'value' => 40]],
+    ]))]);
+    $ch = charge(customer(), 'pay_2', ChargeStatus::Paid);
+
+    livewire(ListCharges::class)
+        ->callAction(TestAction::make('refundCharge')->table($ch), ['amount' => '40.00'])
+        ->assertHasNoActionErrors()
+        ->assertNotified('Estorno parcial solicitado');
+
+    expect($ch->fresh())->status->toBe(ChargeStatus::Paid)->refunded_cents->toBe(4000);
+    Http::assertSent(fn ($r) => $r['value'] == 40);
+
+    livewire(ViewCharge::class, ['record' => $ch->getKey()])->assertSee('Valor devolvido')->assertSee('R$ 40,00');
+});
+
+it('não aceita estornar mais do que falta devolver', function () {
+    Http::fake();
+    $ch = charge(customer(), 'pay_2', ChargeStatus::Paid);
+    $ch->update(['refunded_cents' => 10000]);
+
+    livewire(ListCharges::class)
+        ->callAction(TestAction::make('refundCharge')->table($ch), ['amount' => '60.00'])
+        ->assertHasActionErrors(['amount' => 'max']);
+
+    Http::assertNothingSent();
+});

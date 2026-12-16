@@ -9,11 +9,13 @@ use Cobrancas\Core\Enums\ChargeStatus;
 use Cobrancas\Core\Events\ChargeCanceled;
 use Cobrancas\Core\Events\ChargeOverdue;
 use Cobrancas\Core\Events\ChargePaid;
+use Cobrancas\Core\Events\ChargePartiallyRefunded;
 use Cobrancas\Core\Events\ChargeRefunded;
 use Cobrancas\Core\GatewayManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class Charge extends Model
 {
@@ -27,6 +29,7 @@ class Charge extends Model
             'status' => ChargeStatus::class,
             'method' => BillingMethod::class,
             'amount_cents' => 'integer',
+            'refunded_cents' => 'integer',
             'due_date' => 'date',
             'paid_at' => 'datetime',
             'canceled_at' => 'datetime',
@@ -116,11 +119,66 @@ class Charge extends Model
      * pendente, continua Paga até chegar PAYMENT_REFUNDED (ou o cobrancas:sync ver).
      * Devolve true se o status mudou agora.
      */
-    public function refund(): bool
+    /**
+     * Estorna a cobrança: tudo, ou só $amountCents (estorno parcial, aceito pelo Asaas em Pix).
+     * Devolve true quando o gateway já concluiu o estorno; um estorno pendente se completa
+     * depois, pelo webhook ou pelo cobrancas:sync.
+     */
+    public function refund(?int $amountCents = null): bool
     {
-        $data = $this->gateway()->refund($this->gateway_id);
+        if ($amountCents !== null) {
+            $available = $this->amount_cents - (int) $this->refunded_cents;
+            if ($amountCents <= 0 || $amountCents > $available) {
+                throw new InvalidArgumentException("O valor do estorno deve estar entre 1 e {$available} centavos.");
+            }
+            if ($amountCents === $this->amount_cents) {
+                $amountCents = null; // o valor inteiro, sem estorno anterior: estorno total
+            }
+        }
 
-        return $data->status === ChargeStatus::Refunded && $this->transitionTo(ChargeStatus::Refunded);
+        $data = $this->gateway()->refund($this->gateway_id, $amountCents);
+        $before = (int) $this->refunded_cents;
+
+        if ($data->refundedCents !== null) {
+            $this->recordRefundedCents($data->refundedCents);
+        }
+
+        if ($data->status === ChargeStatus::Refunded) {
+            return $this->transitionTo(ChargeStatus::Refunded);
+        }
+
+        return (int) $this->refunded_cents > $before;
+    }
+
+    /**
+     * Registra o total já devolvido informado pelo gateway. Só aumenta (eventos podem chegar
+     * fora de ordem) e avisa com ChargePartiallyRefunded enquanto não for o valor inteiro.
+     */
+    public function recordRefundedCents(int $total): bool
+    {
+        $total = min($total, $this->amount_cents);
+
+        $changed = DB::transaction(function () use ($total) {
+            $fresh = static::query()->lockForUpdate()->find($this->getKey());
+
+            if ($total <= (int) $fresh->refunded_cents) {
+                $this->setRawAttributes($fresh->getAttributes(), true);
+
+                return false;
+            }
+
+            $fresh->refunded_cents = $total;
+            $fresh->save();
+            $this->setRawAttributes($fresh->getAttributes(), true);
+
+            return true;
+        });
+
+        if ($changed && $total < $this->amount_cents) {
+            ChargePartiallyRefunded::dispatch($this, $total);
+        }
+
+        return $changed;
     }
 
     /** Cobrança removida e depois restaurada no gateway volta a ficar em aberto. */
@@ -140,6 +198,8 @@ class Charge extends Model
     {
         $data = $this->gateway()->fetchCharge($this->gateway_id);
 
-        return $this->transitionTo($data->status);
+        $refunds = $data->refundedCents !== null && $this->recordRefundedCents($data->refundedCents);
+
+        return $this->transitionTo($data->status) || $refunds;
     }
 }

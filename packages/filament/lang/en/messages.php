@@ -31,6 +31,9 @@ return [
         'attempts' => 'Attempts',
         'error' => 'Error',
         'processed_at' => 'Processed at',
+        'refunded' => 'Refunded',
+        'refund_amount' => 'Amount to refund',
+        'refund_amount_help' => 'Leave blank to refund everything (:value available). Partial refunds apply to Pix.',
         'fees' => 'Fine, interest and discount',
         'fine_percent' => 'Fine',
         'interest_percent' => 'Interest',
@@ -50,6 +53,7 @@ return [
     ],
 
     'notifications' => [
+        'partially_refunded' => 'Partial refund requested',
         'created' => 'Charge created',
         'canceled' => 'Charge canceled',
         'refunded' => 'Refund requested',

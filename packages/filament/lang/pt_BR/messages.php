@@ -31,6 +31,9 @@ return [
         'attempts' => 'Tentativas',
         'error' => 'Erro',
         'processed_at' => 'Processado em',
+        'refunded' => 'Valor devolvido',
+        'refund_amount' => 'Valor a devolver',
+        'refund_amount_help' => 'Deixe em branco para devolver tudo (:value disponível). Estorno parcial vale para Pix.',
         'fees' => 'Multa, juros e desconto',
         'fine_percent' => 'Multa',
         'interest_percent' => 'Juros',
@@ -50,6 +53,7 @@ return [
     ],
 
     'notifications' => [
+        'partially_refunded' => 'Estorno parcial solicitado',
         'created' => 'Cobrança criada',
         'canceled' => 'Cobrança cancelada',
         'refunded' => 'Estorno solicitado',
